@@ -57,9 +57,12 @@ A *shim* is the thin piece that makes two things fit. Polyshim is a set of them,
 2. Open it and drag **Polyshim** to **Applications**.
 
 > [!NOTE]
-> Polyshim isn't signed with an Apple Developer ID yet, so the first launch is blocked with *"Polyshim can't be opened because Apple cannot check it for malicious software"*. To open it once:
-> **System Settings → Privacy & Security → "Polyshim was blocked…" → Open Anyway**.
-> Or from Terminal: `xattr -dr com.apple.quarantine /Applications/Polyshim.app`
+> Polyshim isn't signed with an Apple Developer ID yet, so the first launch shows **"Polyshim" Not Opened** (*Apple could not verify "Polyshim" is free of malware…*). Click **Done**, not *Move to Trash*, then open it once in either way:
+>
+> - **System Settings → Privacy & Security**, scroll to *"Polyshim" was blocked to protect your Mac*, click **Open Anyway** and confirm with your password or Touch ID.
+> - Or in Terminal: `xattr -dr com.apple.quarantine /Applications/Polyshim.app`
+>
+> After that it opens like any other app. (On recent macOS, right-click → Open no longer skips this check.)
 
 To build it yourself instead, see [Building from source](CONTRIBUTING.md#building-from-source).
 

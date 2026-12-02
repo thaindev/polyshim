@@ -98,8 +98,8 @@ jobs:
           1. Download **$DMG** below (Apple Silicon and Intel, macOS 12 or later).
           2. Open it and drag **Polyshim** to **Applications**.
 
-          Polyshim isn't signed with an Apple Developer ID yet, so macOS blocks the first launch. To open it once:
-          **System Settings → Privacy & Security → Open Anyway**, or in Terminal:
+          Polyshim isn't signed with an Apple Developer ID yet, so the first launch shows **"Polyshim" Not Opened**. Click **Done** (not *Move to Trash*), then open it once:
+          **System Settings → Privacy & Security → Open Anyway** (confirm with your password or Touch ID), or in Terminal:
 
           \`\`\`
           xattr -dr com.apple.quarantine /Applications/Polyshim.app
