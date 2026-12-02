@@ -1,0 +1,117 @@
+/*
+ * Design tokens. Each color is light-dark(<light>, <dark>), resolved by
+ * `color-scheme`: the OS setting by default, or forced via data-theme
+ * (see shared/theme). Neutrals carry a slight cool slate tint; the single
+ * accent is the logo orange.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #1b1d23);
+  --sidebar: light-dark(#f4f5f8, #22252d);
+  --border: light-dark(#e2e5eb, #333743);
+  --text: light-dark(#1e2533, #e8ecf4);
+  /* ≥4.5:1 on the page, fields, hover fills and accent-soft, in both themes. */
+  --muted: light-dark(#58616f, #a1a9bb);
+  /* Logo orange for icons, borders and focus rings (≥3:1 on bg and sidebar). */
+  --accent: light-dark(#c74419, #e0552b);
+  /* Surfaces carrying --on-accent text (≥4.5:1). The same in both themes:
+     the dark-theme --accent is too light for white text. */
+  --accent-strong: #c74419;
+  --on-accent: #ffffff;
+  /* Orange for small text (≥4.5:1 on page, fields and accent-soft); --accent is for icons and borders. */
+  --accent-text: light-dark(#a93810, #f59069);
+  --accent-soft: light-dark(#fdebe3, #3b241b);
+  --field: light-dark(#ffffff, #262a33);
+  --field-border: light-dark(#d3d8e1, #3e4350);
+  --hover: light-dark(rgb(0 0 0 / 7%), rgb(255 255 255 / 8%));
+  --pressed: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%));
+  --ok: light-dark(#1f7a35, #32d74b);
+  --warn: light-dark(#8f5500, #ffb340);
+  --warn-bg: light-dark(#fff6e5, #3a2d12);
+  /* Leans pink-red so errors don't read as the orange accent. */
+  --err: light-dark(#cc1f45, #ff6b86);
+  --err-bg: light-dark(#fdecef, #3c1c25);
+  --segment-track: light-dark(#e6e9ef, #15171c);
+  --segment-selected: light-dark(#ffffff, #4a4f5c);
+  --segment-shadow: light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 25%));
+  --code-key: light-dark(#0b5cad, #7cc4ff);
+  --code-string: light-dark(#a3360c, #ff9f7a);
+  --code-number: light-dark(#1a7f37, #7ee787);
+  --code-keyword: light-dark(#8250df, #d2a8ff);
+  --code-active-line: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 4%));
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --titlebar-h: 38px;
+  --transition-fast: 120ms ease-out;
+
+  accent-color: var(--accent); /* native checkboxes */
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: var(--fs-md)/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+/* Default keyboard focus ring. Zero specificity, so a component that draws
+   its own focus state (fields, tree, editor) can opt out with outline: none. */
+:where(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

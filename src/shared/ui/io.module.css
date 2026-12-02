@@ -1,0 +1,110 @@
+.io {
+  flex: 1;
+  min-height: 240px;
+  display: grid;
+  /* --left/--right are written by IoLayout while dragging the divider. */
+  grid-template-columns: minmax(0, var(--left, 1fr)) 14px minmax(0, var(--right, 1fr));
+}
+
+/* Fills the gutter between panes. A grip pill always marks it as draggable
+   and turns accent on hover, drag and focus. */
+.divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  /* Softer than --muted but still visible at rest (--field-border is too faint). */
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  transition: background-color var(--transition-fast);
+}
+
+.divider:hover::before,
+.io[data-dragging] .divider::before,
+.divider:focus-visible::before {
+  background: var(--accent);
+}
+
+.divider:focus-visible {
+  outline: none;
+}
+
+/* Keep the col-resize cursor over the panes while dragging. */
+.io[data-dragging],
+.io[data-dragging] * {
+  cursor: col-resize;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* Stale content while a new result is computed (see Pane `busy`). Delayed so
+   quick runs don't flash; restoring is instant. */
+.pane[aria-busy="true"] > :not(.head) {
+  opacity: 0.55;
+  transition: opacity var(--transition-fast) 150ms;
+}
+
+/* The textarea and editor drop their outline; the pane border shows focus instead. */
+.pane:has(textarea:focus, [contenteditable]:focus) {
+  border-color: var(--accent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.textarea {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 10px;
+  background: transparent;
+  font: var(--fs-sm)/1.5 var(--mono);
+  word-break: break-all;
+}
+
+.banner {
+  margin: 10px;
+}
+
+/* Stacked: the two panes share the height, so the input isn't squeezed by a long output. */
+@media (max-width: 900px) {
+  .io {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(160px, 1fr));
+    gap: 14px;
+    /* Room for both rows, or they spill over what comes below (Text Diff's result). */
+    min-height: calc(2 * 160px + 14px);
+  }
+
+  .divider {
+    display: none;
+  }
+}

@@ -1,0 +1,121 @@
+.input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.zoneInput {
+  width: 280px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The answer: big clocks, local first. */
+.hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 65%);
+  overflow: hidden;
+}
+
+.clock {
+  padding: 16px 20px 18px;
+  min-width: 0;
+}
+
+.clock + .clock {
+  border-left: 1px solid var(--border);
+}
+
+.zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.offset {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+}
+
+.zoneCopy {
+  margin-left: auto;
+}
+
+.time {
+  margin-top: 6px;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.date {
+  margin-top: 2px;
+  font-size: var(--fs-lg);
+  color: var(--muted);
+  user-select: text;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.future {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* Formats, grouped in cards side by side. */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px 14px;
+}
+
+.groupTitle {
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mono {
+  font-family: var(--mono);
+}

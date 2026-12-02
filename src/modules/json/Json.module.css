@@ -1,0 +1,155 @@
+/* After Fix or Unescape replaced the input: what changed, and Revert. */
+.replaced,
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+.replaced span,
+.offer span {
+  flex: 1;
+}
+
+.offer {
+  margin: 10px 12px 0;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--err-bg);
+  overflow: auto;
+}
+
+.errorMessage {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--err);
+  font-size: var(--fs-sm);
+}
+
+.errorMessage svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* The line with the error, and a caret under the column. */
+.context {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.lineNo {
+  color: var(--muted);
+}
+
+.caret {
+  color: var(--err);
+  font-weight: 700;
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fixes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+p.fixes {
+  padding-left: 0;
+  color: var(--muted);
+}
+
+.query {
+  flex: 1;
+  max-width: 640px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.iconButton:disabled {
+  opacity: 0.4;
+}
+
+/* Before anything is pasted. */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.start p {
+  margin: 0;
+}
+
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.example:hover {
+  text-decoration: underline;
+}

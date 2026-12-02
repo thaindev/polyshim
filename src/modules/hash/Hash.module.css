@@ -1,0 +1,77 @@
+.grow {
+  flex: 1;
+  min-width: 200px;
+}
+
+.empty {
+  margin: auto;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.picker {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -8px;
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+
+.fileName {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileName strong {
+  color: var(--text);
+}
+
+.digests {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 14px;
+}
+
+.matchBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  align-items: center;
+  gap: 3px;
+  color: var(--ok);
+}
+
+
+/* How far a file is hashed: thin, accent colored. */
+.progress {
+  width: min(280px, 80%);
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--border);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--accent);
+  transition: width var(--transition-fast);
+}

@@ -1,0 +1,83 @@
+.editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Find panel (⌘F), see SearchPanel.tsx. */
+.searchPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.searchField {
+  flex: 1;
+  margin-right: 4px;
+}
+
+.searchCount {
+  flex-shrink: 0;
+  min-width: 64px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-align: right;
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.searchInvalid {
+  color: var(--err);
+}
+
+.searchDivider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.iconButton {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.iconButton:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.iconButton:disabled {
+  opacity: 0.4;
+}
+
+.iconButton[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

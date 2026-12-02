@@ -1,0 +1,24 @@
+.count {
+  width: 80px;
+}
+
+.inspect {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.empty,
+.invalid {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.invalid {
+  color: var(--err);
+}

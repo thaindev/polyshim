@@ -1,0 +1,329 @@
+.input {
+  flex: 1;
+  min-width: 240px;
+  /* Height follows the content (see useAutoHeight). */
+  resize: none;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--warn);
+}
+
+.card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px 14px;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+/* The result URL turns accent once parameters are edited, and stays in view while they are. */
+.edited {
+  position: sticky;
+  top: -16px; /* the body's top padding: it sticks to the very top */
+  z-index: 2;
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg);
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.35);
+}
+
+/* A long result scrolls inside the card rather than covering the parameters. */
+.edited .value {
+  max-height: 7.5em;
+  overflow: auto;
+  align-items: flex-start;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cardHead .cardTitle {
+  flex: 1;
+  margin: 0;
+}
+
+/* A card with only its head (e.g. no parameters) stays one row high. */
+.cardHead:last-child {
+  margin-bottom: 0;
+}
+
+.cardTitle {
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.count {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-weight: 500;
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.value code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  transition: background-color var(--transition-fast);
+}
+
+.segment:hover {
+  background: var(--pressed);
+}
+
+.segment code {
+  font-family: var(--mono);
+}
+
+.segmentIndex {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.copiedSegment .segmentIndex {
+  color: var(--ok);
+}
+
+.params {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.param {
+  display: grid;
+  /* Names are short; values (tokens, nested URLs) get the rest of the width, also in a narrow window. */
+  grid-template-columns: minmax(80px, min(220px, 30%)) minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 6px;
+}
+
+.param > button {
+  margin-top: 3px;
+}
+
+.param input {
+  min-width: 0;
+}
+
+.none {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.iconButton:active {
+  background: var(--pressed);
+}
+
+/* Under a value: what it holds (a time, a JWT, JSON …), aligned with the value. */
+.hint,
+.malformed {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -2px 0 2px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+p.hint,
+.malformed {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.malformed {
+  color: var(--warn);
+}
+
+.hintKind {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* In a narrow window its pieces go to the next line whole ("expires …" isn't split). */
+.hintToggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  text-align: left;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.hintToggle:hover {
+  color: var(--text);
+}
+
+.hintToggle > span {
+  white-space: nowrap;
+}
+
+/* The decoded toggle and, for a JWT, the way to the JWT tool. */
+.hintActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+}
+
+.chevron {
+  transition: transform var(--transition-fast);
+}
+
+.hintToggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.decoded {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.filter > label {
+  flex: 1;
+  max-width: 360px;
+}
+
+.bulk {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  line-height: 1.6;
+}
+
+.bulkHint {
+  margin: 6px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* Editable parts: label, field, copy. */
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.part input {
+  min-width: 0;
+}
+
+.partLabel {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.partError {
+  grid-column: 2 / -1;
+  margin: -2px 0 2px;
+  font-size: var(--fs-xs);
+  color: var(--err);
+}
+
+.origin {
+  padding: 0 9px; /* lines up with the text in the fields below */
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

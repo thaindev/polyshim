@@ -1,0 +1,42 @@
+.direction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.directionLabel {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.name {
+  width: 200px;
+}
+
+/* "This looks like YAML": an offer to read it so, like the other tools'. */
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+.offer span {
+  flex: 1;
+}

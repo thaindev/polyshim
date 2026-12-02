@@ -1,0 +1,147 @@
+/* Line ending and final-newline differences, which line rows can't show. */
+.notes {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--warn);
+}
+
+.result {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.resultHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.stat {
+  padding: 0 7px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.statAdded {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.statRemoved {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.statSame {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  font-family: var(--font);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Diff rows: line numbers, sign, text. Text keeps --text for contrast; color is in the backgrounds. */
+.table {
+  font: var(--fs-sm) / 1.6 var(--mono);
+  overflow-x: auto;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 44px 44px 18px 1fr;
+  min-width: max-content;
+}
+
+.splitRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.half {
+  grid-template-columns: 44px 18px 1fr;
+  min-width: 0;
+}
+
+.half + .half {
+  border-left: 1px solid var(--border);
+}
+
+.no {
+  padding-right: 8px;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.sign {
+  text-align: center;
+  user-select: none;
+}
+
+.text {
+  padding-right: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.added {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.added .sign {
+  color: var(--ok);
+}
+
+.removed {
+  background: var(--err-bg);
+}
+
+.removed .sign {
+  color: var(--err);
+}
+
+.empty {
+  background: var(--hover);
+}
+
+/* Changed words inside a changed line. */
+.word {
+  border-radius: 2px;
+  color: inherit;
+}
+
+.added .word {
+  background: color-mix(in srgb, var(--ok) 30%, transparent);
+}
+
+.removed .word {
+  background: color-mix(in srgb, var(--err) 25%, transparent);
+}
+
+.skip {
+  padding: 3px 12px;
+  background: var(--hover);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+}

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polyshim Logo Options</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f5f5f7, #1c1c1e); --text: light-dark(#1d1d1f, #f5f5f7); --muted: light-dark(#6e6e73, #98989d); --card: light-dark(#fff, #2c2c2e); }
+  body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
+  p.sub { text-align: center; color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; max-width: 1040px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 16px; padding: 20px; text-align: center; }
+  .card svg.big { width: 160px; height: 160px; filter: drop-shadow(0 8px 16px rgb(0 0 0 / 22%)); }
+  .sizes { display: flex; justify-content: center; align-items: end; gap: 12px; margin: 12px 0; }
+  .sizes svg { filter: drop-shadow(0 2px 4px rgb(0 0 0 / 20%)); }
+  .card h2 { font-size: 16px; margin: 8px 0 2px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Polyshim logo options</h1>
+<p class="sub">macOS icon shape · shown at 160 / 64 / 32 / 16 px (Dock, Finder, menu sizes)</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- macOS-style rounded square inside a 1024 canvas with ~10% margin -->
+    <clipPath id="squircle"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+
+    <!-- A: Modular tiles -->
+    <symbol id="opt-a" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="a-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+        <linearGradient id="a-acc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fa3ff"/><stop offset="1" stop-color="#0a6cff"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#a-bg)"/></g>
+      <rect x="262" y="262" width="230" height="230" rx="56" fill="#ffffff" opacity=".92"/>
+      <rect x="532" y="262" width="230" height="230" rx="56" fill="#ffffff" opacity=".35"/>
+      <rect x="262" y="532" width="230" height="230" rx="56" fill="#ffffff" opacity=".35"/>
+      <rect x="532" y="532" width="230" height="230" rx="56" fill="url(#a-acc)"/>
+    </symbol>
+
+    <!-- B: Multi-tool blades -->
+    <symbol id="opt-b" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="b-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#e03a1e"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#b-bg)"/></g>
+      <g transform="translate(512 640)">
+        <rect x="-46" y="-360" width="92" height="360" rx="46" fill="#fff" opacity=".45" transform="rotate(-38)"/>
+        <rect x="-46" y="-380" width="92" height="380" rx="46" fill="#fff" opacity=".7" transform="rotate(-12)"/>
+        <rect x="-46" y="-370" width="92" height="370" rx="46" fill="#fff" opacity=".9" transform="rotate(14)"/>
+        <rect x="-46" y="-340" width="92" height="340" rx="46" fill="#fff" transform="rotate(40)"/>
+        <circle r="92" fill="#fff"/>
+        <circle r="34" fill="#e8492a"/>
+      </g>
+    </symbol>
+
+    <!-- C: Transform (encode/decode loop) -->
+    <symbol id="opt-c" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="c-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#3d2bd6"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#c-bg)"/></g>
+      <g fill="none" stroke="#fff" stroke-width="78" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M300 430 C 330 300, 470 250, 590 300 L 700 350"/>
+        <path d="M700 350 l -40 -110 M700 350 l -118 18"/>
+        <path d="M724 594 C 694 724, 554 774, 434 724 L 324 674" opacity=".75"/>
+        <path d="M324 674 l 40 110 M324 674 l 118 -18" opacity=".75"/>
+      </g>
+      <rect x="452" y="452" width="120" height="120" rx="30" fill="#fff" transform="rotate(45 512 512)"/>
+    </symbol>
+
+    <!-- D: DK monogram -->
+    <symbol id="opt-d" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="d-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1fc8a0"/><stop offset="1" stop-color="#0b8f78"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#d-bg)"/></g>
+      <path d="M300 280 h150 a232 232 0 0 1 0 464 h-150 z" fill="#fff"/>
+      <path d="M378 366 h72 a146 146 0 0 1 0 292 h-72 z" fill="#14a88a"/>
+      <path d="M560 512 L 740 300 M560 512 L 740 724" stroke="#fff" stroke-width="86" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- E: Prism: one beam in, a spectrum out -->
+    <symbol id="opt-e" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="e-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20232b"/><stop offset="1" stop-color="#0d0f14"/></linearGradient>
+        <linearGradient id="e-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#cfd8ff" stop-opacity=".75"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)">
+        <rect width="1024" height="1024" fill="url(#e-bg)"/>
+        <path d="M100 560 L 470 500" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
+        <path d="M560 480 L 924 330 L 924 400 Z" fill="#ff5a5f"/>
+        <path d="M565 500 L 924 400 L 924 470 Z" fill="#ffb020"/>
+        <path d="M568 520 L 924 470 L 924 540 Z" fill="#2fd67b"/>
+        <path d="M566 540 L 924 540 L 924 610 Z" fill="#2fa8ff"/>
+        <path d="M560 560 L 924 610 L 924 690 Z" fill="#8b5cff"/>
+      </g>
+      <path d="M512 290 L 690 640 L 334 640 Z" fill="url(#e-glass)" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- F: Hex nut: hardware of a toolkit -->
+    <symbol id="opt-f" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="f-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a86ff"/><stop offset="1" stop-color="#1747c9"/></linearGradient>
+        <linearGradient id="f-nut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe7ff"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#f-bg)"/></g>
+      <path d="M512 232 L 754 372 L 754 652 L 512 792 L 270 652 L 270 372 Z" fill="url(#f-nut)"/>
+      <circle cx="512" cy="512" r="128" fill="#2563eb"/>
+      <path d="M512 232 L 754 372 L 512 512 Z" fill="#000" opacity=".06"/>
+      <path d="M270 652 L 512 512 L 512 792 Z" fill="#000" opacity=".08"/>
+    </symbol>
+
+    <!-- G: Stacked layers: tools stacked in one place -->
+    <symbol id="opt-g" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="g-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f4a100"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#g-bg)"/></g>
+      <path d="M512 610 L 790 470 L 790 540 L 512 680 L 234 540 L 234 470 Z" fill="#7a4a00" opacity=".35"/>
+      <path d="M512 520 L 790 380 L 512 240 L 234 380 Z" fill="#fff" opacity=".55" transform="translate(0 170)"/>
+      <path d="M512 520 L 790 380 L 512 240 L 234 380 Z" fill="#fff" opacity=".8" transform="translate(0 85)"/>
+      <path d="M512 520 L 790 380 L 512 240 L 234 380 Z" fill="#fff"/>
+      <path d="M512 330 L 610 380 L 512 430 L 414 380 Z" fill="#f4a100"/>
+    </symbol>
+
+    <!-- H: Dial: turn the knob to pick a tool -->
+    <symbol id="opt-h" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="h-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ececf0"/><stop offset="1" stop-color="#c9c9d1"/></linearGradient>
+        <radialGradient id="h-knob" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#3a3d46"/><stop offset="1" stop-color="#15171c"/></radialGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#h-bg)"/></g>
+      <g transform="translate(512 512)">
+        <g fill="#5b5e68">
+          <rect x="-14" y="-330" width="28" height="56" rx="14" transform="rotate(-120)"/>
+          <rect x="-14" y="-330" width="28" height="56" rx="14" transform="rotate(-60)"/>
+          <rect x="-14" y="-330" width="28" height="56" rx="14" transform="rotate(60)"/>
+          <rect x="-14" y="-330" width="28" height="56" rx="14" transform="rotate(120)"/>
+        </g>
+        <rect x="-16" y="-340" width="32" height="76" rx="16" fill="#ff5a36"/>
+        <circle r="230" fill="url(#h-knob)"/>
+        <rect x="-22" y="-200" width="44" height="130" rx="22" fill="#ff5a36"/>
+      </g>
+    </symbol>
+
+    <!-- Shared curly brace (left); the right one is mirrored around x=512 -->
+    <path id="brace" d="M410 262 C 340 262 318 290 318 352 L 318 448 C 318 486 298 508 252 512 C 298 516 318 538 318 576 L 318 672 C 318 734 340 762 410 762"
+          fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- I: Braces around a module tile -->
+    <symbol id="opt-i" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="i-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+        <linearGradient id="i-acc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fa3ff"/><stop offset="1" stop-color="#0a6cff"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#i-bg)"/></g>
+      <g stroke="#fff" stroke-width="64">
+        <use href="#brace"/>
+        <use href="#brace" transform="translate(1024 0) scale(-1 1)"/>
+      </g>
+      <rect x="432" y="432" width="160" height="160" rx="40" fill="url(#i-acc)"/>
+    </symbol>
+
+    <!-- J: Braces around formatted lines (data, laid out) -->
+    <symbol id="opt-j" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="j-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fc8a0"/><stop offset="1" stop-color="#0b7f6b"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#j-bg)"/></g>
+      <g stroke="#fff" stroke-width="64">
+        <use href="#brace"/>
+        <use href="#brace" transform="translate(1024 0) scale(-1 1)"/>
+      </g>
+      <g stroke-width="44" stroke-linecap="round">
+        <path d="M430 420 H 600" stroke="#fff"/>
+        <path d="M470 512 H 640" stroke="#fff" opacity=".75"/>
+        <path d="M430 604 H 560" stroke="#fff" opacity=".5"/>
+      </g>
+    </symbol>
+
+    <!-- K: Braces in two colors, tips nearly meeting: a closed "kit" -->
+    <symbol id="opt-k" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="k-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fafafa"/><stop offset="1" stop-color="#e3e3e8"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#k-bg)"/></g>
+      <g stroke-width="96" transform="translate(512 512) scale(1.12) translate(-512 -512)">
+        <use href="#brace" stroke="#ff6a3d" transform="translate(70 0)"/>
+        <use href="#brace" stroke="#3a6bff" transform="translate(954 0) scale(-1 1)"/>
+      </g>
+      <circle cx="512" cy="512" r="46" fill="#1d1d1f"/>
+    </symbol>
+
+    <!-- B dark: orange blades on charcoal -->
+    <symbol id="opt-b2" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="b2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#121419"/></linearGradient>
+        <linearGradient id="b2-blade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e8492a"/><stop offset="1" stop-color="#ff9a5c"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#b2-bg)"/></g>
+      <g transform="translate(512 640)">
+        <rect x="-46" y="-360" width="92" height="360" rx="46" fill="url(#b2-blade)" opacity=".4" transform="rotate(-38)"/>
+        <rect x="-46" y="-380" width="92" height="380" rx="46" fill="url(#b2-blade)" opacity=".65" transform="rotate(-12)"/>
+        <rect x="-46" y="-370" width="92" height="370" rx="46" fill="url(#b2-blade)" opacity=".85" transform="rotate(14)"/>
+        <rect x="-46" y="-340" width="92" height="340" rx="46" fill="url(#b2-blade)" transform="rotate(40)"/>
+        <circle r="92" fill="#ff7a45"/>
+        <circle r="34" fill="#1b1e25"/>
+      </g>
+    </symbol>
+
+    <!-- B dark: white blades on midnight, one orange "active" blade -->
+    <symbol id="opt-b3" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="b3-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f2a52"/><stop offset="1" stop-color="#0a0f22"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#b3-bg)"/></g>
+      <g transform="translate(512 640)">
+        <rect x="-46" y="-360" width="92" height="360" rx="46" fill="#fff" opacity=".3" transform="rotate(-38)"/>
+        <rect x="-46" y="-380" width="92" height="380" rx="46" fill="#fff" opacity=".5" transform="rotate(-12)"/>
+        <rect x="-46" y="-370" width="92" height="370" rx="46" fill="#ff7a45" transform="rotate(14)"/>
+        <rect x="-46" y="-340" width="92" height="340" rx="46" fill="#fff" opacity=".7" transform="rotate(40)"/>
+        <circle r="92" fill="#fff"/>
+        <circle r="34" fill="#ff7a45"/>
+      </g>
+    </symbol>
+
+    <!-- K dark (charcoal) -->
+    <symbol id="opt-k2" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="k2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#121419"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#k2-bg)"/></g>
+      <g stroke-width="96" transform="translate(512 512) scale(1.12) translate(-512 -512)">
+        <use href="#brace" stroke="#ff7a4d" transform="translate(70 0)"/>
+        <use href="#brace" stroke="#4f86ff" transform="translate(954 0) scale(-1 1)"/>
+      </g>
+      <circle cx="512" cy="512" r="46" fill="#ffffff"/>
+    </symbol>
+
+    <!-- K dark (midnight navy) -->
+    <symbol id="opt-k3" viewBox="0 0 1024 1024">
+      <defs>
+        <linearGradient id="k3-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f2a52"/><stop offset="1" stop-color="#0a0f22"/></linearGradient>
+      </defs>
+      <g clip-path="url(#squircle)"><rect width="1024" height="1024" fill="url(#k3-bg)"/></g>
+      <g stroke-width="96" transform="translate(512 512) scale(1.12) translate(-512 -512)">
+        <use href="#brace" stroke="#ff8a5c" transform="translate(70 0)"/>
+        <use href="#brace" stroke="#5aa2ff" transform="translate(954 0) scale(-1 1)"/>
+      </g>
+      <circle cx="512" cy="512" r="46" fill="#ffffff"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid">
+  <div class="card">
+    <svg class="big"><use href="#opt-a"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-a"/></svg><svg width="32" height="32"><use href="#opt-a"/></svg><svg width="16" height="16"><use href="#opt-a"/></svg></div>
+    <h2>A · Modules</h2>
+    <p>Four tiles, one highlighted: a kit of tools, matching the sidebar of modules.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-b"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-b"/></svg><svg width="32" height="32"><use href="#opt-b"/></svg><svg width="16" height="16"><use href="#opt-b"/></svg></div>
+    <h2>B · Multi-tool</h2>
+    <p>Fanned blades on a pivot: a pocket knife of utilities. Warm and distinct.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-b2"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-b2"/></svg><svg width="32" height="32"><use href="#opt-b2"/></svg><svg width="16" height="16"><use href="#opt-b2"/></svg></div>
+    <h2>B2 · Multi-tool, charcoal</h2>
+    <p>Orange blades on charcoal: the orange moves from background to the mark itself.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-b3"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-b3"/></svg><svg width="32" height="32"><use href="#opt-b3"/></svg><svg width="16" height="16"><use href="#opt-b3"/></svg></div>
+    <h2>B3 · Multi-tool, midnight</h2>
+    <p>White blades on navy with one orange blade: the tool currently in use.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-c"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-c"/></svg><svg width="32" height="32"><use href="#opt-c"/></svg><svg width="16" height="16"><use href="#opt-c"/></svg></div>
+    <h2>C · Transform</h2>
+    <p>Two arrows around a core: data in, data out (encrypt / decode / format).</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-d"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-d"/></svg><svg width="32" height="32"><use href="#opt-d"/></svg><svg width="16" height="16"><use href="#opt-d"/></svg></div>
+    <h2>D · DK monogram</h2>
+    <p>The initials as one mark. Simple and recognizable at small sizes.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-e"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-e"/></svg><svg width="32" height="32"><use href="#opt-e"/></svg><svg width="16" height="16"><use href="#opt-e"/></svg></div>
+    <h2>E · Prism</h2>
+    <p>One beam in, a spectrum out: the same data shown many ways.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-f"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-f"/></svg><svg width="32" height="32"><use href="#opt-f"/></svg><svg width="16" height="16"><use href="#opt-f"/></svg></div>
+    <h2>F · Hex nut</h2>
+    <p>The basic part of every kit. Bold silhouette that holds up at 16 px.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-g"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-g"/></svg><svg width="32" height="32"><use href="#opt-g"/></svg><svg width="16" height="16"><use href="#opt-g"/></svg></div>
+    <h2>G · Layers</h2>
+    <p>Stacked layers: many tools in one place, one on top at a time.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-h"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-h"/></svg><svg width="32" height="32"><use href="#opt-h"/></svg><svg width="16" height="16"><use href="#opt-h"/></svg></div>
+    <h2>H · Dial</h2>
+    <p>A selector knob: turn it to pick a tool. Hardware feel, like a Mac utility.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-i"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-i"/></svg><svg width="32" height="32"><use href="#opt-i"/></svg><svg width="16" height="16"><use href="#opt-i"/></svg></div>
+    <h2>I · { module }</h2>
+    <p>Braces around one tile: data handled by a tool. Same palette as A.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-j"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-j"/></svg><svg width="32" height="32"><use href="#opt-j"/></svg><svg width="16" height="16"><use href="#opt-j"/></svg></div>
+    <h2>J · { formatted }</h2>
+    <p>Braces around neat, indented lines: messy data made readable.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-k"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-k"/></svg><svg width="32" height="32"><use href="#opt-k"/></svg><svg width="16" height="16"><use href="#opt-k"/></svg></div>
+    <h2>K · Two-tone braces</h2>
+    <p>Bold braces in two colors around a dot. Light, playful, unlike typical dark dev icons.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-k2"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-k2"/></svg><svg width="32" height="32"><use href="#opt-k2"/></svg><svg width="16" height="16"><use href="#opt-k2"/></svg></div>
+    <h2>K2 · Two-tone, charcoal</h2>
+    <p>K on the charcoal of A / I. Colors brightened slightly for contrast; white dot.</p>
+  </div>
+  <div class="card">
+    <svg class="big"><use href="#opt-k3"/></svg>
+    <div class="sizes"><svg width="64" height="64"><use href="#opt-k3"/></svg><svg width="32" height="32"><use href="#opt-k3"/></svg><svg width="16" height="16"><use href="#opt-k3"/></svg></div>
+    <h2>K3 · Two-tone, midnight</h2>
+    <p>Deep navy background: a little warmer and more distinctive than plain black.</p>
+  </div>
+</div>
+</body>
+</html>

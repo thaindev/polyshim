@@ -1,0 +1,362 @@
+.empty {
+  margin: 0;
+  padding: 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* The request form: method + URL and the tab strip stay put; the tab's content scrolls. */
+.form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.formHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 6px 6px 7px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 500;
+  border-bottom-color: var(--accent);
+}
+
+/* A count or the type, quieter than the tab's name. */
+.tabHint {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* The selected tab's content: scrolls inside the pane. */
+.details {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 14px;
+}
+
+.subTitle {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.credentials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.sub {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.implied {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.warnings,
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.warnings {
+  color: var(--warn);
+}
+
+.warnings li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.options {
+  color: var(--muted);
+}
+
+/* The form fills the pane; dimmed and locked while the command can't be read. */
+.formWrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.formWrap[inert] {
+  opacity: 0.5;
+}
+
+/* Method + URL on one row; the URL grows to show long ones in full. */
+.target {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+/* Name / value rows (query, headers, form fields). */
+.pair {
+  display: grid;
+  /* Names are short; values (tokens, cookies) get most of the half-width pane. */
+  grid-template-columns: minmax(80px, min(35%, 240px)) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+
+.pair input {
+  min-width: 0;
+}
+
+.pair > button {
+  margin-top: 3px;
+}
+
+/* The body editor looks like a field. */
+.body {
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* A header row: send switch, name, value, remove. Switched off: dimmed, still editable. */
+.headerRow {
+  display: grid;
+  grid-template-columns: auto minmax(80px, min(35%, 240px)) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+
+.headerRow input:not([type="checkbox"]) {
+  min-width: 0;
+}
+
+.headerRow > button {
+  margin-top: 3px;
+}
+
+.switch {
+  margin: 8px 2px 0;
+  accent-color: var(--accent);
+}
+
+.headerRow[data-off] > :not(.switch):not(button) {
+  opacity: 0.45;
+}
+
+/* Browser headers, folded away. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--muted);
+  transition: transform var(--transition-fast);
+}
+
+.disclosure[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+/* Bulk edit: the list as text, growing with it. */
+.bulk {
+  min-height: 84px;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.6;
+}
+
+.iconButton[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Before a command: what appears here, paste, examples. */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.start p {
+  margin: 0;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.example:hover {
+  text-decoration: underline;
+}
+
+/* "Timeout (--max-time) [ 30 ] seconds" */
+.timeout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+}
+
+.timeout input {
+  width: 80px;
+}
+
+.iconButton:disabled {
+  opacity: 0.4;
+  background: transparent;
+}
+
+/* A Cookie header's cookies, under it and indented to its name. */
+.cookies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -2px 0 4px 28px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.cookies .disclosure {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.cleared {
+  color: var(--text);
+}
+
+/* Above the command box, like the pane's error. */
+.urlWarning {
+  padding: 10px 12px 0;
+}

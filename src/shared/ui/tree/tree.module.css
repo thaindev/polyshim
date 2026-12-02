@@ -1,0 +1,165 @@
+.tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search {
+  flex: 1;
+}
+
+.viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font: var(--fs-sm) var(--mono);
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* --depth is set per row by JsonTree. */
+  padding-left: calc(6px + var(--depth, 0) * 14px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.row:hover {
+  background: var(--code-active-line);
+}
+
+.viewport:focus-visible {
+  outline: none;
+}
+
+.active,
+.active:hover {
+  background: var(--accent-soft);
+}
+
+.viewport:focus-visible .active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.caret {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+button.caret:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+button.caret:active {
+  background: var(--pressed);
+}
+
+.key {
+  color: var(--code-key);
+}
+
+.index {
+  color: var(--muted);
+}
+
+.colon {
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.object,
+.array {
+  color: var(--muted);
+}
+
+.string {
+  color: var(--code-string);
+}
+
+.number {
+  color: var(--code-number);
+}
+
+.boolean,
+.null {
+  color: var(--code-keyword);
+}
+
+/* Visible on the hovered or active row, and while showing "copied". */
+.copyPath {
+  margin-left: auto;
+  margin-right: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    opacity var(--transition-fast);
+}
+
+.row:hover .copyPath,
+.active .copyPath,
+.copied {
+  opacity: 1;
+}
+
+.copyPath:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.copyPath:active {
+  background: var(--pressed);
+}
+
+.copied {
+  color: var(--ok);
+}
+
+.match {
+  background: var(--warn-bg);
+  border-radius: var(--radius-sm);
+}
+
+.empty {
+  margin: 16px;
+  color: var(--muted);
+}

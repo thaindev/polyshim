@@ -1,0 +1,96 @@
+.detected {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.detected strong {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The output pane with, above it, the "decode again" offer. */
+.outputColumn {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.outputColumn > section {
+  flex: 1;
+  min-height: 0;
+}
+
+.again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+
+.again span {
+  flex: 1;
+}
+
+.binary {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.binaryFacts {
+  margin: 0;
+  padding: 8px 12px 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* An image on a checkerboard, so transparency shows. */
+.preview {
+  display: flex;
+  justify-content: center;
+  margin: 8px 12px 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.dump {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Rows of a hex dump stay whole; the box scrolls sideways when narrow. */
+.dump textarea {
+  white-space: pre;
+  overflow: auto;
+  font-size: var(--fs-xs);
+}
+
+/* The line under the format bar (what Auto found, or how the format reads input). */
+.formatHint {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}

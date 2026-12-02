@@ -1,0 +1,67 @@
+/* Label column sized to the longest label; values take the rest and wrap anywhere. */
+.list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+}
+
+.row {
+  display: contents;
+}
+
+.row dt,
+.row dd {
+  min-height: 30px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-child dt,
+.row:first-child dd {
+  border-top: 0;
+}
+
+.row dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.row dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Not stretched: the copy button sits right after the value, even on a wide window. */
+.row dd code {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Copy stays quiet until the row is pointed at or focused. */
+.row dd > button {
+  opacity: 0.35;
+  transition: opacity var(--transition-fast);
+}
+
+.row dd:hover > button,
+.row dd > button:focus-visible {
+  opacity: 1;
+}
+
+.row .ok {
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+
+.row dt.ok {
+  color: var(--ok);
+}

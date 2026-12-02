@@ -1,0 +1,259 @@
+/* Wraps onto a second line rather than spilling out of a narrow window. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  background: var(--segment-track);
+  border-radius: var(--radius);
+  padding: 2px;
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 3px 12px;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.segment:hover:not([aria-checked="true"]) {
+  color: var(--text);
+}
+
+.segment:active:not([aria-checked="true"]) {
+  background: var(--hover);
+}
+
+.iconSegment {
+  padding: 4px 8px;
+}
+
+.segment[aria-checked="true"] {
+  background: var(--segment-selected);
+  color: var(--text);
+  box-shadow: 0 1px 2px var(--segment-shadow);
+  font-weight: 500;
+}
+
+.control {
+  background: var(--field);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.control:focus,
+.control:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.control.mono {
+  font-size: var(--fs-sm);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 30px;
+  line-height: 1.4;
+}
+
+/* Before the tones: a Hint with a tone takes the tone's color. */
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.toneOk {
+  color: var(--ok);
+}
+
+.toneError {
+  color: var(--err);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  transition: box-shadow var(--transition-fast);
+}
+
+.search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.search kbd {
+  font: var(--fs-xs) var(--font);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--field-border);
+  background: var(--field);
+  border-radius: var(--radius);
+  padding: 3px 10px;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    filter var(--transition-fast);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.button:disabled,
+.control:disabled {
+  opacity: 0.5;
+}
+
+.primary {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  filter: brightness(1.08);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--accent-strong);
+  filter: brightness(0.92);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* In a narrow window, wide actions (From / To bars) go under the title instead of squeezing it. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 56px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.headerText {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  margin: 0;
+}
+
+.description {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  font-size: var(--fs-sm);
+  /* Long tokens (hex dumps, base64) must wrap instead of overflowing. */
+  overflow-wrap: anywhere;
+}
+
+.banner > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.error {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.copyIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.copyIcon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.copyIcon:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.copyIcon:active {
+  background: var(--pressed);
+}
+
+.copied {
+  color: var(--ok);
+}

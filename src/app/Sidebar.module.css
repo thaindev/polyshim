@@ -1,0 +1,130 @@
+.sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+/* Room for the macOS traffic lights (overlay title bar). */
+.titlebar {
+  height: var(--titlebar-h);
+  flex-shrink: 0;
+}
+
+.search {
+  margin: 0 12px 8px;
+}
+
+/* The ⌘K hint sits where the native clear button would. */
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+.group {
+  margin: 0;
+  padding: 12px 8px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+  text-align: left;
+}
+
+/* The active item keeps its background on hover. */
+.item:hover:not(:disabled):not([aria-current="page"]) {
+  background: var(--hover);
+}
+
+.item:active:not(:disabled):not([aria-current="page"]) {
+  background: var(--pressed);
+}
+
+/* Soft, like a selected row elsewhere: solid orange is kept for each screen's main button. */
+.item[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.item:disabled {
+  color: var(--muted);
+}
+
+/* Muted at rest so the open tool's icon stands out. */
+.icon {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: color var(--transition-fast);
+}
+
+.item:hover:not(:disabled) .icon,
+.item[aria-current="page"] .icon {
+  color: var(--accent);
+}
+
+.item:disabled .icon {
+  color: inherit;
+}
+
+.label {
+  flex: 1;
+}
+
+.soon {
+  font-size: var(--fs-2xs);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+
+.footerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+.footerButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.empty {
+  padding: 8px;
+  color: var(--muted);
+}

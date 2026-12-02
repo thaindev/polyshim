@@ -1,0 +1,122 @@
+# Builds the universal macOS app when a version tag is pushed, and makes a
+# draft GitHub Release with the DMG, its SHA-256, install notes and the
+# version's section of CHANGELOG.md.
+#
+#   1. Set the version in src-tauri/tauri.conf.json (e.g. 0.2.0), write its
+#      section in CHANGELOG.md ("## [0.2.0] - date"), and commit.
+#   2. git tag v0.2.0 && git push origin v0.2.0
+#   3. Review the draft on the Releases page, then publish it.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A tag that doesn't match the app's version would publish a mislabeled build.
+      - name: Check the tag matches the app version
+        run: |
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG doesn't match the version in tauri.conf.json ($version): expected v$version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # Before the build: a release without its changes written is stopped early.
+      - name: Read the version's changes from CHANGELOG.md
+        run: |
+          # Lines after "## [<version>]" up to the next "## [" heading.
+          awk -v v="## [$VERSION]" 'index($0, v) == 1 { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then
+            echo "::error::CHANGELOG.md has no notes for $VERSION: add \"## [$VERSION] - <date>\" with what changed"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      # Nothing is released that doesn't pass.
+      - name: Test
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm test:rust
+
+      # Build only: the release is made below, so the checksum can go with it.
+      - name: Build (Apple Silicon + Intel)
+        uses: tauri-apps/tauri-action@v1
+        with:
+          args: --target universal-apple-darwin
+
+      - name: Checksum
+        run: |
+          dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          cp "$dmg" .
+          name=$(basename "$dmg")
+          shasum -a 256 "$name" > SHA256SUMS.txt
+          echo "DMG=$name" >> "$GITHUB_ENV"
+          echo "SHA256=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_ENV"
+
+      - name: Draft the release
+        run: |
+          cat > notes.md <<EOF
+          ## Install
+
+          1. Download **$DMG** below (Apple Silicon and Intel, macOS 12 or later).
+          2. Open it and drag **Polyshim** to **Applications**.
+
+          Polyshim isn't signed with an Apple Developer ID yet, so macOS blocks the first launch. To open it once:
+          **System Settings → Privacy & Security → Open Anyway**, or in Terminal:
+
+          \`\`\`
+          xattr -dr com.apple.quarantine /Applications/Polyshim.app
+          \`\`\`
+
+          ## Verify the download
+
+          \`\`\`
+          $SHA256  $DMG
+          \`\`\`
+
+          Check it with \`shasum -a 256 $DMG\`, or paste the line above into Polyshim's Hash tool (Compare).
+
+          ## Changes
+          EOF
+          cat changes.md >> notes.md
+          gh release create "$TAG" "$DMG" SHA256SUMS.txt \
+            --draft \
+            --title "Polyshim $VERSION" \
+            --notes-file notes.md
