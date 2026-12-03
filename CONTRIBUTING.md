@@ -1,6 +1,6 @@
 # Contributing to Polyshim
 
-Thanks for helping. Bug reports and ideas go in [Issues](https://github.com/thaind97git/polyshim/issues); for a larger change, open an issue first so we can agree on it before you write the code.
+Thanks for helping. Bug reports and ideas go in [Issues](https://github.com/thaindev/polyshim/issues); for a larger change, open an issue first so we can agree on it before you write the code.
 
 ## Building from source
 

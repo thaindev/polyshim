@@ -2,7 +2,7 @@
   "name": "polyshim",
   "private": true,
   "license": "MIT",
-  "repository": "github:thaind97git/polyshim",
+  "repository": "github:thaindev/polyshim",
   "version": "0.1.0",
   "type": "module",
   "scripts": {

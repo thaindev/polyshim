@@ -3,8 +3,8 @@ name = "polyshim"
 version = "0.1.0"
 description = "Developer utilities for macOS"
 license = "MIT"
-authors = ["thaind97git"]
-repository = "https://github.com/thaind97git/polyshim"
+authors = ["thaindev"]
+repository = "https://github.com/thaindev/polyshim"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

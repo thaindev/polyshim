@@ -10,7 +10,7 @@ Decode a JWT, beautify JSON, turn a curl into code, hash a file: offline, withou
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![macOS 12+](https://img.shields.io/badge/macOS-12%2B-black?logo=apple)](#install)
 [![Built with Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
-[![Latest release](https://img.shields.io/github/v/release/thaind97git/polyshim)](https://github.com/thaind97git/polyshim/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/thaindev/polyshim)](https://github.com/thaindev/polyshim/releases/latest)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
@@ -53,7 +53,7 @@ A *shim* is the thin piece that makes two things fit. Polyshim is a set of them,
 
 **Requirements:** macOS 12 (Monterey) or later, Apple Silicon or Intel.
 
-1. Download the latest `Polyshim_<version>_universal.dmg` from [Releases](https://github.com/thaind97git/polyshim/releases/latest).
+1. Download the latest `Polyshim_<version>_universal.dmg` from [Releases](https://github.com/thaindev/polyshim/releases/latest).
 2. Open it and drag **Polyshim** to **Applications**.
 
 > [!NOTE]
@@ -89,7 +89,7 @@ The cURL tool only *reads* commands; it never sends the request.
 
 ## Contributing
 
-Bug reports and ideas are welcome in [Issues](https://github.com/thaind97git/polyshim/issues). For code, read [CONTRIBUTING.md](CONTRIBUTING.md): how to build, run the tests, and add a tool.
+Bug reports and ideas are welcome in [Issues](https://github.com/thaindev/polyshim/issues). For code, read [CONTRIBUTING.md](CONTRIBUTING.md): how to build, run the tests, and add a tool.
 
 ## Acknowledgements
 
