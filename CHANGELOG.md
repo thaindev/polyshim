@@ -6,12 +6,15 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
 - The window opens where it was left, at the same size (or full screen, or zoomed).
 - The sidebar collapses to icons (its button at the bottom); ⌘K then opens it over the tool to search.
 - **Notes**: each note has a mode, picked in the bar under it: **Text** (plain), **Markdown** (written as a document) or **Code** (JS / TS, JSON, Shell or PowerShell: what Polyshim's tools read, colored, with the JSON commands). A new note is Text; pasted text gets the mode it looks like, once. Nothing changes a note's mode but you.
-- **Notes**: a Markdown note is a document you write in, like a Jira description: a toolbar on top (text style, bold, italic, strikethrough, code, lists, tasks, code block, quote) and their keys; typing `# `, `- `, `[] `, ``` ``` ``` or `**bold**` formats as you go, and Markdown pasted in comes in formatted. A code block has a language menu (and is colored by it), a Copy button, and Tab / ⇧Tab to indent; its languages are those of Polyshim's tools, the web (HTML, CSS), deploying (Dockerfile, YAML, Diff), the backends (Python, C#, Go, Rust, SQL) and mobile apps (Java, Kotlin, Swift), with their short names (```ts, ```sh, ```py …); a task's box is ticked with a click. ⌘F finds and replaces in it, as in other notes. A note switched to Markdown that Markdown would write differently (`_x_` as `*x*`, HTML tags) says so before your first edit, with a way back. The note is still saved as Markdown, so copying it (or part of it: from inside a code block, just the code) or sending it to another tool gives Markdown; Text mode shows it as written.
+- **Notes**: a Markdown note is a document you write in, like a Jira description: a toolbar on top (text style, bold, italic, strikethrough, code, lists, tasks, code block, quote), and formatting as you type (`# `, `- `, `[] `, three backticks, `**bold**`). Markdown pasted in comes in formatted; a task's box is ticked with a click; ⌘F finds and replaces. The note is still saved as Markdown, so copying it (or part of it) or sending it to another tool gives Markdown, and Text mode shows it as written. A note switched to Markdown that would be written differently (`_x_` as `*x*`, HTML tags) says so before your first edit, with a way back.
+- **Notes**: a Markdown note's code blocks have a language menu (and are colored by it), a Copy button for the code, and Tab / ⇧Tab to indent. Their languages: Polyshim's tools' (JSON, JavaScript, TypeScript, Shell, PowerShell), the web's (HTML, CSS), deploying (Dockerfile, YAML, Diff), backends (Python, C#, Go, Rust, SQL) and mobile apps (Java, Kotlin, Swift), also by their short names (`ts`, `sh`, `py` …).
 - **Notes**: the notes' font (Auto: proportional for Markdown, fixed-width for Text and Code), size (⌘+ / ⌘− / ⌘0) and line spacing, from the Text settings button.
 - **Notes**: format, minify or sort the JSON in the selection or the note (⇧⌘P or Commands), as the JSON tool does; one step for ⌘Z.
 - **Notes**: notes edit like code: several cursors (⌥-click, ⇧⌥-drag for a column, ⌘D, ⇧⌘L), Tab indents, brackets and quotes close themselves, other occurrences of the selection are marked.
@@ -21,7 +24,7 @@ The release workflow copies the section of the version being released into its G
 ### Changed
 
 - Fewer shortcuts, and the list (⌘/) keeps only what you need to know. ⇧⌘C no longer copies in Notes and cURL: their Copy button does. Keys every editor has (moving lines, several cursors, folding, the tree's arrows) still work, but aren't listed.
-- **Scratch** is now **Notes**, a place for notes rather than a tray for pasted text (the notes stay; its settings, saved under the old name, start over): notes are kept until you delete them. Deleting unpinned notes 7 days after their last edit is now a switch (the hourglass above the list), off by default. **New note** is the main button.
+- **Scratch** is now **Notes**, a place for notes rather than a tray for pasted text: your notes stay, and are kept until you delete them. Deleting unpinned notes 7 days after their last edit is now a switch (in the ⋯ menu above the list), off by default. **New note** is the main button.
 - **Notes**: notes are no longer colored by what their text looks like each time it changes: a note saved before keeps the mode it was shown in, then only changes when you pick another.
 - **Notes**: the list is calmer: two lines a note (its name, then when it was edited and its next line), no icon but the pin, and Clear unpinned and deleting old notes in the ⋯ menu above it.
 - **Notes**: a Markdown note's title and preview in the list read without their marks (`#`, `**`, `- [ ]`).
