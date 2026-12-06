@@ -9,7 +9,7 @@ import { jsonModule } from "./json";
 import { jwtModule } from "./jwt";
 import { numberModule } from "./number";
 import { regexModule } from "./regex";
-import { scratchModule } from "./scratch";
+import { notesModule } from "./notes";
 import { timeModule } from "./time";
 import { urlModule } from "./url";
 import { uuidModule } from "./uuid";
@@ -29,7 +29,7 @@ export const GROUPS: readonly ToolGroup[] = [
  * exporting a `ToolModule`, then list it here.
  */
 export const MODULES: readonly ToolModule[] = [
-  scratchModule,
+  notesModule,
   encryptionModule,
   hashModule,
   jwtModule,

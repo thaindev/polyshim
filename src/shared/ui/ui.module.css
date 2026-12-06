@@ -177,6 +177,8 @@
   gap: 8px 12px;
   min-height: 56px;
   padding: 10px 20px;
+  /* Room for the window buttons when the sidebar is collapsed (App.module.css). */
+  padding-left: calc(20px + var(--header-inset, 0px));
   border-bottom: 1px solid var(--border);
 }
 

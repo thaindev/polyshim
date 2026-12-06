@@ -128,7 +128,7 @@ test("writes every language, highlighted, and remembers the one picked", async (
   expect(t.errors).toEqual([]);
 });
 
-test("undoes and redoes with ⌘Z / ⇧⌘Z, and copies the code with ⇧⌘C", async ({ page }) => {
+test("undoes and redoes with ⌘Z / ⇧⌘Z", async ({ page }) => {
   const t = await openCurl(page);
   await paste(t, "curl https://a.com -H 'X-A: 1' -H 'X-B: 2'");
   await t.tool.getByRole("button", { name: "Remove X-A" }).click();
@@ -144,9 +144,6 @@ test("undoes and redoes with ⌘Z / ⇧⌘Z, and copies the code with ⇧⌘C", 
   await t.tool.getByLabel("Header value 1").press("Meta+z");
   await expect(t.tool.getByLabel("Header name 1")).toHaveValue("X-B");
 
-  await page.locator("body").click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press("Meta+Shift+c");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __clipboard: string }).__clipboard)).toContain('"X-B"');
   expect(t.errors).toEqual([]);
 });
 

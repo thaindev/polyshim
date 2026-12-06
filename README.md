@@ -27,13 +27,13 @@ A *shim* is the thin piece that makes two things fit. Polyshim is a set of them,
 - **Fast.** A native Tauri app (Rust + the system WebKit), not a bundled browser. Heavy work (crypto, multi-MB JSON, large files) runs in Rust, off the UI thread.
 - **Exact.** JSON keeps every digit, key order and duplicate key. Hashes stream files of any size. Times are shown in UTC, local time and any zone.
 - **Keyboard-first.** <kbd>⌘K</kbd> finds a tool, <kbd>⌘/</kbd> lists the shortcuts of the screen you're on.
-- **Connected.** Tools hand work to each other: a JWT found in a URL or a Base64 string opens in the JWT tool; any result can be kept in Scratch.
+- **Connected.** Tools hand work to each other: a JWT found in a URL or a Base64 string opens in the JWT tool; any result can be kept in Notes.
 
 ## Tools
 
 | Group | Tool | What it does |
 | --- | --- | --- |
-| **Workspace** | Scratch | Keep pasted text for later: saved as you type, searchable, pin what should stay (the rest goes after 7 days) |
+| **Workspace** | Notes | Your notes, in plain text, Markdown (shown as a document) or code: saved as you type, searchable, pinned ones on top; old unpinned notes can be deleted after 7 days if you turn that on |
 | **Crypto** | Encryption | AES (GCM, CBC, CTR, ECB) and ChaCha20 encrypt / decrypt; CryptoJS / OpenSSL and Node.js formats built in; PBKDF2, scrypt, Argon2id |
 | | Hash | MD5, SHA-1, SHA-2, SHA-3 digests and HMACs of text or files of any size; check a pasted checksum line |
 | | JWT | Decode, verify (HS, RS, PS, ES, EdDSA with a secret, PEM, JWK or JWKS) and re-sign tokens |
@@ -74,15 +74,14 @@ Press <kbd>⌘/</kbd> in the app for the full list of the screen you're on. The 
 | --- | --- |
 | <kbd>⌘K</kbd> | Search tools (<kbd>↵</kbd> opens the first match) |
 | <kbd>⌘/</kbd> | Show keyboard shortcuts |
-| <kbd>⌘F</kbd> | Find in a code editor (in Scratch: search notes) |
-| <kbd>⇧⌘C</kbd> | Copy the result (Scratch, cURL) |
+| <kbd>⌘F</kbd> | Find in a code editor (in Notes: search notes) |
 | <kbd>⌘Q</kbd> | Quit (anything unsaved is saved first) |
 
 ## Privacy
 
 Polyshim makes no network requests: no telemetry, no update checks, no crash reports. Tool input stays in memory and is gone when you quit. The only things written to disk are:
 
-- **Scratch notes**: `~/Library/Application Support/app.polyshim/notes.json`
+- **notes**: `~/Library/Application Support/app.polyshim/notes.json`
 - **Preferences** (theme, last tool, pane sizes, chosen options): the app's local web storage
 
 The cURL tool only *reads* commands; it never sends the request.

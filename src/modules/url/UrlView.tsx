@@ -34,7 +34,7 @@ export default function UrlView() {
     setInput(trail[trail.length - 1]);
     setTrail(trail.slice(0, -1));
   };
-  // Sent from another tool (Scratch): a new URL to read; Back returns to the one here.
+  // Sent from another tool (Notes): a new URL to read; Back returns to the one here.
   useReceive("url", (text) => {
     if (text === input) return;
     if (input.trim()) setTrail([...trail, input]);

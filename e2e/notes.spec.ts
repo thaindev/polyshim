@@ -1,0 +1,426 @@
+import { expect, test } from "@playwright/test";
+
+// Notes in a real WebKit: notes survive a reload, and go to the tool that reads them.
+
+test("keeps notes across a reload and opens one in the tool that reads it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+
+  await tool.getByLabel("Note text").fill('{"user": "ann", "roles": ["admin"]}');
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByLabel("Note text").fill("Bearer eyJhbGciOiJIUzI1NiJ9.a-very-long-token-that-should-be-cut-in-the-list-instead-of-wrapping");
+  await tool.getByRole("button", { name: "Pin", exact: true }).click();
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  await page.screenshot({ path: "test-results/notes.png" });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const list = tool.getByRole("list", { name: "Saved notes" });
+  await expect(list.getByRole("button")).toHaveCount(2);
+  await list.getByRole("button", { name: /user/ }).click();
+  await tool.getByRole("button", { name: "Open in JSON" }).click();
+  const json = page.locator("[data-tool=json]");
+  await expect(json).toBeVisible();
+  await expect(json.locator(".cm-content").first()).toContainText('"roles": ["admin"]');
+  expect(errors).toEqual([]);
+});
+
+test("a narrow window puts the list above the note", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 640 });
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByLabel("Note text").fill("curl 'https://api.example.com/v1/users?page=2' -H 'accept: application/json'");
+  const list = (await tool.getByRole("region", { name: "Notes" }).boundingBox())!;
+  const note = (await tool.getByRole("region", { name: "Note", exact: true }).boundingBox())!;
+  expect(note.y).toBeGreaterThan(list.y + list.height - 1);
+  // Every action fits in the note's header.
+  const copy = (await tool.getByRole("button", { name: "Copy" }).boundingBox())!;
+  expect(copy.x + copy.width).toBeLessThanOrEqual(note.x + note.width);
+  await page.screenshot({ path: "test-results/notes-narrow.png" });
+});
+
+test("Save to Notes keeps the result without leaving the tool", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "cURL", exact: true }).click();
+  const curl = page.locator("[data-tool=curl]");
+  await curl.getByLabel("Pasted command").fill("curl https://api.example.com/v1/users -H 'accept: application/json'");
+  await curl.getByRole("button", { name: "Save to Notes" }).click();
+  await expect(curl.getByRole("button", { name: "Save to Notes" })).toHaveAttribute("title", "Saved to Notes");
+  await expect(curl).toBeVisible();
+  await page.screenshot({ path: "test-results/notes-save.png" });
+
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await expect(tool.getByLabel("Note text")).toContainText('await fetch("https://api.example.com/v1/users"');
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("button", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "cURL", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: "test-results/notes-saved.png" });
+  expect(errors).toEqual([]);
+});
+
+test("searching marks the matches, and ⌘F in a note finds in that note", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const text = tool.getByLabel("Note text");
+  // Pasted: the note's mode is guessed from the text, once (typed, it would be plain text).
+  await text.click();
+  await text.evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, '{\n  "user": "ann",\n  "token": "abc"\n}');
+  await expect(tool.getByRole("combobox", { name: "Language" })).toHaveValue("json");
+  await expect(text.locator("[class*=ͼ]").first()).toBeVisible();
+  await tool.getByRole("button", { name: "New note" }).click();
+  await text.fill("deploy notes\nrun the job\nthen check the token expiry");
+
+  await page.keyboard.press("Meta+f");
+  await expect(tool.getByLabel("Find")).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await tool.getByLabel("Search notes").fill("token");
+  const list = tool.getByRole("list", { name: "Saved notes" });
+  await expect(list.locator("mark")).toHaveCount(2);
+  await expect(list).toContainText("then check the token expiry");
+  await expect(text.locator(".cm-searchMatch")).toHaveText(["token"]);
+  await page.screenshot({ path: "test-results/notes-search.png" });
+});
+
+test("edits a note like code: several cursors, Tab, closing brackets, a language picked", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const text = tool.getByLabel("Note text");
+  await text.fill("# Deploy\n\nSELECT id FROM users\nSELECT id FROM orders");
+
+  // ⌥-click adds a cursor: typing goes to both lines.
+  const lines = text.locator(".cm-line");
+  await lines.nth(2).click({ position: { x: 1, y: 5 } });
+  await lines.nth(3).click({ position: { x: 1, y: 5 }, modifiers: ["Alt"] });
+  await page.keyboard.type("-- ");
+  await expect(lines.nth(2)).toHaveText("-- SELECT id FROM users");
+  await expect(lines.nth(3)).toHaveText("-- SELECT id FROM orders");
+
+  // Tab indents, a bracket closes itself.
+  await lines.nth(1).click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("(");
+  await expect(lines.nth(1)).toHaveText(/^\s+\(\)$/);
+
+  // Typed: a plain note, until another mode is picked.
+  const mode = tool.getByRole("radiogroup", { name: "Mode" });
+  await expect(mode.getByRole("radio", { name: "Text" })).toHaveAttribute("aria-checked", "true");
+  await mode.getByRole("radio", { name: "Code" }).click();
+  await tool.getByRole("combobox", { name: "Language" }).selectOption("shell");
+  await expect(text.locator("[class*=ͼ]").first()).toBeVisible();
+  await expect(tool.getByRole("status")).toContainText("Saved");
+
+  await tool.getByRole("button", { name: "Text settings" }).click();
+  await tool.getByRole("radiogroup", { name: "Line wrap" }).getByRole("radio", { name: "Off" }).click();
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  await expect(mode.getByRole("radio", { name: "Code" })).toHaveAttribute("aria-checked", "true");
+  await expect(tool.getByRole("combobox", { name: "Language" })).toHaveValue("shell");
+  await tool.getByRole("button", { name: "Text settings" }).click();
+  await expect(tool.getByRole("radiogroup", { name: "Line wrap" }).getByRole("radio", { name: "Off" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+
+  await text.locator(".cm-line").nth(2).click();
+  await page.keyboard.press("Meta+d");
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await expect(page.getByRole("radio", { name: theme })).toHaveAttribute("aria-checked", "true");
+    // Colors fade between themes.
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-code-${theme.toLowerCase()}.png` });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("formats JSON from ⇧⌘P on the selection, undone in one step", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const text = tool.getByLabel("Note text");
+  await text.fill('response:\n{"id":1,"tags":["a"]}');
+  const lines = text.locator(".cm-line");
+
+  // Select the JSON line only.
+  await lines.nth(1).click();
+  await page.keyboard.press("Meta+ArrowLeft");
+  await page.keyboard.press("Shift+Meta+ArrowRight");
+  await page.keyboard.press("Shift+Meta+p");
+  const palette = page.getByRole("dialog", { name: "Note commands" });
+  await expect(palette).toContainText("On the selection");
+  await palette.getByRole("combobox", { name: "Command" }).fill("format");
+  await page.screenshot({ path: "test-results/notes-commands.png" });
+  await page.keyboard.press("Enter");
+  await expect(palette).toBeHidden();
+  await expect(lines).toHaveText(["response:", "{", '  "id": 1,', '  "tags": [', '    "a"', "  ]", "}"]);
+
+  await page.keyboard.press("Meta+z");
+  await expect(lines).toHaveText(["response:", '{"id":1,"tags":["a"]}']);
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  expect(errors).toEqual([]);
+});
+
+test("writes a Markdown note as a document, as Jira does: Markdown typed turns into what it marks", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+
+  await page.keyboard.type("# Deploy NA");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("run the ");
+  // ⌘B is bold here; the sidebar stays.
+  await page.keyboard.press("Meta+b");
+  await page.keyboard.type("job");
+  await page.keyboard.press("Meta+b");
+  await page.keyboard.type(" first, `make` it");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] check the token");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ask ops");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```json ");
+  await page.keyboard.type('{"ok": true}');
+
+  await expect(doc.locator("h1")).toHaveText("Deploy NA");
+  await expect(doc.locator("strong")).toHaveText("job");
+  await expect(doc.locator("p code")).toHaveText("make");
+  await expect(doc.locator('ul[data-type="taskList"] > li > div')).toHaveText(["check the token", "ask ops"]);
+  await expect(tool.getByRole("combobox", { name: "Code block language" })).toHaveValue("json");
+  await expect(doc.locator("pre")).toHaveText('{"ok": true}');
+  await expect(page.getByLabel("Search tools")).toBeVisible();
+  // Ticking a task.
+  await doc.getByRole("checkbox").first().click();
+  await expect(doc.getByRole("checkbox").first()).toBeChecked();
+
+  // A proportional font, sized from the text settings.
+  expect(await doc.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("apple-system");
+  await tool.getByRole("button", { name: "Text settings" }).click();
+  const panel = tool.getByRole("group", { name: "Text settings" });
+  await panel.getByRole("button", { name: "Larger" }).click();
+  await panel.getByRole("button", { name: "Larger" }).click();
+  await expect.poll(() => doc.locator("p").first().evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
+  await page.keyboard.press("Escape");
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await expect(page.getByRole("radio", { name: theme })).toHaveAttribute("aria-checked", "true");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-markdown-${theme.toLowerCase()}.png` });
+  }
+
+  // Saved as Markdown: Text mode shows it as written.
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Text" }).click();
+  await expect(tool.getByLabel("Note text").locator(".cm-line")).toHaveText([
+    "# Deploy NA",
+    "",
+    "run the **job** first, `make` it",
+    "",
+    "- [x] check the token",
+    "- [ ] ask ops",
+    "",
+    "```json",
+    '{"ok": true}',
+    "```",
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("Markdown pasted into a Markdown note comes in formatted; a code block copies its code", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  await doc.evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, "## Rotate\n\n- [ ] old key\n\n```sh\nmake rotate\n```");
+  await expect(doc.locator("h2")).toHaveText("Rotate");
+  await expect(doc.getByRole("checkbox")).toHaveCount(1);
+  await expect(tool.getByRole("combobox", { name: "Code block language" })).toHaveValue("sh");
+  await expect(doc.locator("pre")).toHaveText("make rotate");
+  // The language menu changes the block's language.
+  await tool.getByRole("combobox", { name: "Code block language" }).selectOption("bash");
+  await expect(tool.getByRole("combobox", { name: "Code block language" })).toHaveValue("bash");
+});
+
+test("Tab indents in a Markdown note's code block, ⇧Tab outdents, and the cursor stays in the note", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  await page.keyboard.type("```json ");
+  await page.keyboard.type("{");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type('"a": 1');
+  await expect(doc.locator("pre")).toHaveText('{\n  "a": 1');
+  await expect(doc).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(doc.locator("pre")).toHaveText('{\n"a": 1');
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("}");
+  await expect(doc.locator("pre")).toHaveText('{\n  "a": 1\n}');
+});
+
+test("⌘F finds in a Markdown note, and copying from it gives Markdown", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  await page.keyboard.type("## Deploy\n- run **the job**\ndeploy again");
+  await expect(doc.locator("h2")).toHaveText("Deploy");
+
+  await page.keyboard.press("Meta+f");
+  const find = tool.getByRole("textbox", { name: "Find" });
+  await expect(find).toBeFocused();
+  await expect(tool.getByRole("searchbox", { name: "Search notes" })).not.toBeFocused();
+  await page.keyboard.type("deploy");
+  await expect(doc.locator(".find-match")).toHaveCount(2);
+  await page.keyboard.press("Enter");
+  await expect(tool.getByText("1 of 2")).toBeVisible();
+  await page.keyboard.press("Meta+g");
+  await expect(tool.getByText("2 of 2")).toBeVisible();
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await expect(page.getByRole("radio", { name: theme })).toHaveAttribute("aria-checked", "true");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-find-${theme.toLowerCase()}.png`, clip: { x: 540, y: 60, width: 560, height: 220 } });
+  }
+  await find.focus();
+  await page.keyboard.press("Escape");
+  await expect(find).toBeHidden();
+  await expect(doc).toBeFocused();
+
+  await page.keyboard.press("Meta+a");
+  const copied = await doc.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData("text/plain");
+  });
+  expect(copied).toBe("## Deploy\n\n- run **the job**\n- deploy again");
+});
+
+test("switching a note to Markdown says first when editing would write it differently, and goes back", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const text = tool.getByLabel("Note text");
+  await text.fill("<b>keep</b> this_way_");
+  const modes = tool.getByRole("radiogroup", { name: "Mode" });
+  await modes.getByRole("radio", { name: "Code" }).click();
+  await modes.getByRole("radio", { name: "Markdown" }).click();
+  const notice = tool.getByRole("status").filter({ hasText: "Editing saves this note as Markdown" });
+  await expect(notice).toBeVisible();
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await expect(page.getByRole("radio", { name: theme })).toHaveAttribute("aria-checked", "true");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-reformat-${theme.toLowerCase()}.png`, clip: { x: 540, y: 140, width: 560, height: 200 } });
+  }
+  await notice.getByRole("button", { name: "Back to Code" }).click();
+  await expect(modes.getByRole("radio", { name: "Code" })).toHaveAttribute("aria-checked", "true");
+  await expect(tool.locator(".cm-content")).toHaveText("<b>keep</b> this_way_");
+});
+
+test("the sidebar collapses to icons and the list hides, leaving the note the room; ⌘P opens a note", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(m.text()));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const text = tool.getByLabel("Note text");
+  await text.fill("deploy steps\nrun the job");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await text.fill("token\nexpires at noon");
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  const noteWidth = async () => (await tool.getByRole("region", { name: "Note", exact: true }).boundingBox())!.width;
+  const before = await noteWidth();
+
+  await page.getByRole("button", { name: "Collapse the sidebar" }).click();
+  await tool.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("Alt+Meta+b");
+  await expect(tool.getByRole("list", { name: "Saved notes" })).toBeHidden();
+  expect(await noteWidth()).toBeGreaterThan(before + 400);
+  // The title starts after the macOS window buttons (~92px from the left).
+  const title = (await tool.getByRole("heading", { level: 1 }).boundingBox())!;
+  expect(title.x).toBeGreaterThan(92);
+
+  await page.keyboard.press("Meta+p");
+  const quick = page.getByRole("dialog", { name: "Open a note" });
+  await quick.getByRole("combobox", { name: "Note" }).fill("job");
+  for (const theme of ["Light", "Dark"]) {
+    if (await quick.isVisible()) await page.keyboard.press("Escape");
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-focus-${theme.toLowerCase()}.png` });
+    await page.keyboard.press("Meta+p");
+    await quick.getByRole("combobox", { name: "Note" }).fill("job");
+    await page.screenshot({ path: `test-results/notes-quick-open-${theme.toLowerCase()}.png` });
+  }
+  await page.keyboard.press("Enter");
+  await expect(text).toContainText("run the job");
+  // The note takes the keyboard on the next frame: after that, ⌘K.
+  await expect(text).toBeFocused();
+
+  // ⌘K opens the whole sidebar over the tool, to search.
+  await page.keyboard.press("Meta+k");
+  await expect(page.getByLabel("Search tools")).toBeFocused();
+  await page.screenshot({ path: "test-results/sidebar-peek.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Search tools" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

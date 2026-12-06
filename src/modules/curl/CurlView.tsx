@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useReceive } from "../../shared/lib/handoff";
 import { Banner, Button, Segmented, Select, ToolHeader } from "../../shared/ui";
 import { CodeEditor } from "../../shared/ui/code/CodeEditor";
-import { ClearButton, CopyButton, IoLayout, Pane, PaneError, PaneTextarea, SaveToScratchButton } from "../../shared/ui/IoPanes";
+import { ClearButton, CopyButton, IoLayout, Pane, PaneError, PaneTextarea, SaveToNotesButton } from "../../shared/ui/IoPanes";
 import { StatusBar, StatusText, ToolBody } from "../../shared/ui/layout";
 import { META } from "./meta";
 import { TARGETS, type Target, generate } from "./model/codegen";
@@ -168,7 +168,7 @@ export default function CurlView() {
     setError(null);
   };
 
-  // Sent from another tool (Scratch): a new command, like a paste.
+  // Sent from another tool (Notes): a new command, like a paste.
   useReceive("curl", (text) => onCommand(text, true));
 
   const pasteClipboard = async () => {
@@ -278,8 +278,8 @@ export default function CurlView() {
                   >
                     <WrapText size={14} />
                   </button>
-                  <SaveToScratchButton text={code} />
-                  <CopyButton text={code} shortcut />
+                  <SaveToNotesButton text={code} />
+                  <CopyButton text={code} />
                 </>
               )
             }

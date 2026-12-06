@@ -23,4 +23,12 @@ describe("handoff", () => {
     renderHook(() => useReceive("url", again));
     expect(again).not.toHaveBeenCalled();
   });
+
+  it("keeps every text sent before the tool opens, in order", () => {
+    sendToTool("notes", "first", { open: false });
+    sendToTool("notes", "second", { open: false });
+    const receive = vi.fn();
+    renderHook(() => useReceive("notes", receive));
+    expect(receive.mock.calls).toEqual([["first"], ["second"]]);
+  });
 });

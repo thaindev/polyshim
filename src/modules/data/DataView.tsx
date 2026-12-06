@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { freshResult, isPending, lastResult, useAutoRun } from "../../shared/hooks/useAutoRun";
 import { Button, Checkbox, Segmented, Select, SwapButton, TextInput, ToolHeader } from "../../shared/ui";
 import { CodeEditor } from "../../shared/ui/code/CodeEditor";
-import { ClearButton, CopyButton, IoLayout, Pane, PaneError, SaveToScratchButton } from "../../shared/ui/IoPanes";
+import { ClearButton, CopyButton, IoLayout, Pane, PaneError, SaveToNotesButton } from "../../shared/ui/IoPanes";
 import { FieldGrid, FieldRow, StatusBar, StatusText, ToolBody } from "../../shared/ui/layout";
 import { type Delimiter, detectDelimiter, splitRecords } from "./model/csv";
 import {
@@ -147,7 +147,7 @@ export default function DataView() {
               language={COLORS[from]}
             />
           </Pane>
-          <Pane label="Output" title={LABELS[to]} busy={pending} actions={<><SaveToScratchButton text={fresh ?? ""} /><CopyButton text={fresh ?? ""} /></>}>
+          <Pane label="Output" title={LABELS[to]} busy={pending} actions={<><SaveToNotesButton text={fresh ?? ""} /><CopyButton text={fresh ?? ""} /></>}>
             {state.status === "error" && request ? (
               <PaneError message={state.error.message} />
             ) : (

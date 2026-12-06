@@ -17,8 +17,8 @@ describe("App shell", () => {
 
   it("opens the first available tool by default", async () => {
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Scratch" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Scratch/ })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { level: 1, name: "Notes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Notes/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("lists tools by group", () => {
@@ -51,7 +51,7 @@ describe("App shell", () => {
 
     await userEvent.click(search);
     await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("button", { name: "Scratch" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Notes" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("button", { name: "Encryption" })).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}{ArrowUp}");
@@ -62,6 +62,48 @@ describe("App shell", () => {
     render(<App />);
     await userEvent.keyboard("{Meta>}k{/Meta}");
     expect(screen.getByLabelText("Search tools")).toHaveFocus();
+  });
+
+  it("collapses the sidebar to icons with its button, and remembers it", async () => {
+    const { unmount } = render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+    // Only icons: the search box is a button, each tool's name is its tooltip.
+    expect(screen.queryByRole("searchbox", { name: "Search tools" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Search tools" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hash" })).toHaveAttribute("title", "Hash");
+    expect(localStorage.getItem("polyshim:sidebar")).toBe("collapsed");
+    unmount();
+
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Search tools" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show the sidebar" }));
+    expect(screen.getByLabelText("Search tools")).toHaveAttribute("placeholder", "Search tools");
+    expect(screen.getByRole("button", { name: "Hash" })).not.toHaveAttribute("title");
+    expect(localStorage.getItem("polyshim:sidebar")).toBe("open");
+  });
+
+  it("leaves ⌘B alone: it is bold in a note, not the sidebar", async () => {
+    render(<App />);
+    await userEvent.keyboard("{Meta>}b{/Meta}");
+    expect(screen.getByLabelText("Search tools")).toHaveAttribute("placeholder", "Search tools");
+    expect(localStorage.getItem("polyshim:sidebar")).toBeNull();
+  });
+
+  it("opens the whole sidebar over the tool to search while collapsed, until a tool is picked", async () => {
+    localStorage.setItem("polyshim:sidebar", "collapsed");
+    render(<App />);
+    await userEvent.keyboard("{Meta>}k{/Meta}");
+    const search = screen.getByLabelText("Search tools");
+    expect(search).toHaveFocus();
+    await userEvent.type(search, "regex{Enter}");
+    expect(screen.getByRole("button", { name: "Regex Tester" })).toHaveAttribute("aria-current", "page");
+    // Collapsed again.
+    expect(screen.getByRole("button", { name: "Search tools" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Search tools" }));
+    expect(screen.getByLabelText("Search tools")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Search tools" })).toBeInTheDocument();
   });
 
   it("switches and remembers the appearance", async () => {
@@ -97,15 +139,15 @@ describe("App shell", () => {
   it("ignores a remembered tool that no longer exists", async () => {
     localStorage.setItem("polyshim:lastTool", "removed-tool");
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Scratch" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Notes" })).toBeInTheDocument();
   });
 
   it("shows the keyboard shortcuts with ⌘/ or from the sidebar, the open tool's first", async () => {
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: "Scratch" });
+    await screen.findByRole("heading", { level: 1, name: "Notes" });
     await userEvent.keyboard("{Meta>}/{/Meta}");
     const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
-    expect(within(dialog).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent("Scratch");
+    expect(within(dialog).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent("Notes");
     expect(within(dialog).getByText("Other tools")).toBeInTheDocument();
     expect(within(dialog).getByText("New note")).toBeInTheDocument();
     await userEvent.keyboard("{Meta>}/{/Meta}");

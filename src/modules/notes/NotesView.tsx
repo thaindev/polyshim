@@ -1,40 +1,103 @@
-import { ArrowUpRight, Braces, ClipboardPaste, FileText, Link, type LucideIcon, Pin, Plus, Terminal, Trash2 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ClipboardPaste,
+  Command,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pin,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useIsActiveTool } from "../../shared/hooks/useIsActiveTool";
 import { useNow } from "../../shared/hooks/useNow";
 import { onBeforeQuit } from "../../shared/lib/beforeQuit";
 import { sendToTool, useReceive } from "../../shared/lib/handoff";
-import { relativeTime } from "../../shared/lib/time";
 import { toToolError } from "../../shared/lib/toolError";
-import { Banner, Button, SearchField, ToolHeader } from "../../shared/ui";
+import { Banner, Button, SearchField, Segmented, ToolHeader } from "../../shared/ui";
 import { CopyButton, Pane } from "../../shared/ui/IoPanes";
-import { CodeEditor } from "../../shared/ui/code/CodeEditor";
+import { CodeEditor, type CodeEditorHandle } from "../../shared/ui/code/CodeEditor";
 import { StatusBar, StatusText, ToolBody } from "../../shared/ui/layout";
 import { loadNotesFile, saveNotesFile, setAsideNotesFile } from "./api";
+import { CommandPalette } from "./CommandPalette";
+import { DEFAULT_TEXT_STYLE, loadTextStyle, saveTextStyle, type TextStyle, typographyFor, withSize } from "./model/textStyle";
+import type { MarkdownEditorHandle } from "./MarkdownEditor";
+import { QuickOpen } from "./QuickOpen";
+import { ListMenu } from "./ListMenu";
+import { TextSettings } from "./TextSettings";
 import { META } from "./meta";
+import type { NoteCommand } from "./model/commands";
 import {
   EXPIRING_DAYS,
   KEEP_DAYS,
+  CODE_LANGUAGES,
   type Note,
   type NoteLanguage,
+  type NoteMode,
+  languageForMode,
+  modeOf,
   TARGET_LABEL,
-  type Target,
   daysLeft,
   deserialize,
   dropExpired,
+  editedAgo,
   keep,
   languageOf,
   lineCount,
   matchLine,
   newNote,
-  previewOf,
+  readable,
   search,
   serialize,
+  shownPreview,
+  shownTitle,
   sorted,
   targetOf,
   titleOf,
 } from "./model/notes";
-import styles from "./Scratch.module.css";
+import styles from "./Notes.module.css";
+
+/** Why ⇧⌘P opened nothing, by the note's mode. */
+const COMMANDS_HINT: Record<Exclude<NoteMode, "code">, string> = {
+  text: "Commands (⇧⌘P) work on JSON: select the JSON in this note, or switch it to Code.",
+  markdown: "Commands (⇧⌘P) work on JSON in a Text or Code note, not in a Markdown one.",
+};
+
+/** Whether long lines wrap in the note (for every note). */
+const WRAP_KEY = "polyshim:notes:wrap";
+/** Whether the list of notes shows beside the note. */
+const LIST_KEY = "polyshim:notes:list";
+/** Whether unpinned notes are deleted `KEEP_DAYS` after their last edit ("on"); off unless turned on. */
+const EXPIRE_KEY = "polyshim:notes:expire";
+
+/** A switch remembered between launches: `fallback` until saved. */
+function loadSwitch(key: string, fallback = true): boolean {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved === null ? fallback : saved !== "off";
+  } catch {
+    return fallback;
+  }
+}
+
+function saveSwitch(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? "on" : "off");
+  } catch {
+    // Remembering the choice is a convenience only.
+  }
+}
+
+// The Markdown editor (TipTap) is loaded when a Markdown note is first opened.
+const MarkdownEditor = lazy(() => import("./MarkdownEditor"));
+
+/** A note's modes, in the bar under it. */
+const MODES = [
+  { value: "text", label: "Text" },
+  { value: "markdown", label: "Markdown" },
+  { value: "code", label: "Code" },
+] as const satisfies readonly { value: NoteMode; label: string }[];
 
 /** Saved this long after the last change, so typing doesn't write on every key. */
 const SAVE_DELAY_MS = 300;
@@ -42,7 +105,7 @@ const SAVE_DELAY_MS = 300;
 type Load = { state: "loading" } | { state: "ready"; notice?: string } | { state: "unreadable"; message: string };
 type Save = "saved" | "saving" | { error: string };
 
-export default function ScratchView() {
+export default function NotesView() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [save, setSave] = useState<Save>("saved");
@@ -51,7 +114,22 @@ export default function ScratchView() {
   const [query, setQuery] = useState("");
   // The notes before the last delete, to undo it.
   const [undo, setUndo] = useState<{ notes: Note[]; message: string } | null>(null);
-  const [pasteHint, setPasteHint] = useState<string | null>(null);
+  // Why a button or key did nothing (the clipboard, ⇧⌘P where it doesn't apply); gone with the next edit.
+  const [hint, setHint] = useState<string | null>(null);
+  const [wrap, setWrap] = useState(() => loadSwitch(WRAP_KEY));
+  const [listShown, setListShown] = useState(() => loadSwitch(LIST_KEY));
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [expire, setExpire] = useState(() => loadSwitch(EXPIRE_KEY, false));
+  const [textStyle, setTextStyle] = useState(loadTextStyle);
+  const changeTextStyle = (style: TextStyle) => {
+    setTextStyle(style);
+    saveTextStyle(style);
+  };
+  /** The command palette, while open: whether text was selected when it opened. */
+  const [palette, setPalette] = useState<{ selected: boolean } | null>(null);
+  const [commandError, setCommandError] = useState<string | null>(null);
+  const editor = useRef<CodeEditorHandle>(null);
+  const markdownEditor = useRef<MarkdownEditorHandle>(null);
   const layout = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -75,6 +153,11 @@ export default function ScratchView() {
     const same = editorKey.current.id === null && selectedId === startedInEditor.current;
     editorKey.current = { id: selectedId, n: editorKey.current.n + (same ? 0 : 1) };
   }
+  const language: NoteLanguage = selected?.language ?? "text";
+  const mode = modeOf(language);
+  // Text pasted into the editor (not typed): an empty plain note it starts gets its mode guessed.
+  const pasted = useRef(false);
+
   /** Puts the cursor in the note, once the editor for it is on screen. */
   const focusEditor = () => requestAnimationFrame(() => layout.current?.querySelector<HTMLElement>('[aria-label="Note text"]')?.focus());
   const unpinned = notes.filter((n) => !n.pinned).length;
@@ -90,7 +173,8 @@ export default function ScratchView() {
       const saved = deserialize(await loadNotesFile());
       if (!current) return;
       if (saved) {
-        const kept = dropExpired(saved);
+        // Read here, not from state: this runs once, at mount.
+        const kept = loadSwitch(EXPIRE_KEY, false) ? dropExpired(saved) : { notes: saved, dropped: 0 };
         const received = takeIncoming(kept.notes);
         setExpired(kept.dropped);
         setLoad({ state: "ready" });
@@ -110,7 +194,7 @@ export default function ScratchView() {
     };
   }, []);
 
-  // Text saved from another tool (Save to Scratch). It can arrive before the file is read: kept until then.
+  // Text saved from another tool (Save to Notes). It can arrive before the file is read: kept until then.
   const incoming = useRef<string[]>([]);
   /** Shows `base` plus what arrived while loading, opening the newest; how many arrived. */
   const takeIncoming = (base: Note[]) => {
@@ -130,10 +214,22 @@ export default function ScratchView() {
     setSelectedId(kept.id);
     setQuery("");
   };
-  useReceive("scratch", (text) => {
+  useReceive("notes", (text) => {
     if (load.state === "loading") incoming.current.push(text);
     else keepText(text);
   });
+  // Text that came after the file was read but before that showed (`load` still "loading" here):
+  // added now, to the notes read.
+  useEffect(() => {
+    if (load.state === "loading") return;
+    const texts = incoming.current.splice(0);
+    if (!texts.length) return;
+    let list = notes;
+    let id = selectedId;
+    for (const text of texts) ({ notes: list, id } = keep(list, text));
+    change(list);
+    setSelectedId(id);
+  }, [load.state]);
 
   // Saved a moment after each change, and before the app quits. An unreadable file is left
   // alone (nothing is saved over it). Writes go one after another, in order.
@@ -177,7 +273,7 @@ export default function ScratchView() {
   }, []);
 
   /** Every change goes through here; a change after a delete makes that delete final. */
-  const change = (next: Note[], keepUndo = false) => {
+  const change = (next: Note[] | ((notes: Note[]) => Note[]), keepUndo = false) => {
     dirty.current = true;
     // Unsaved until the write ends: says "Saving…" from the first key, not only once the write starts.
     if (load.state === "ready") setSave("saving");
@@ -189,18 +285,26 @@ export default function ScratchView() {
   const withoutEmptySelected = () => notes.filter((n) => n.id !== selectedId || n.text.trim() || n.title?.trim());
 
   const select = (id: string | null) => {
+    setHint(null);
     if (id === selectedId) return;
+    setCommandError(null);
     const rest = withoutEmptySelected();
     if (rest.length !== notes.length) change(rest);
     setSelectedId(id);
   };
 
   const onText = (text: string) => {
+    setCommandError(null);
+    setHint(null);
+    const guess = pasted.current && text.trim() ? languageOf(text) : null;
+    pasted.current = false;
     if (selected) {
-      change(notes.map((n) => (n.id === selected.id ? { ...n, text, updated: Date.now() } : n)));
+      // Pasted into an empty plain note (a new one): its mode guessed, as Paste as note does.
+      const language = guess && !selected.text.trim() && selected.language === "text" ? guess : selected.language;
+      change(notes.map((n) => (n.id === selected.id ? { ...n, text, language, updated: Date.now() } : n)));
     } else if (text) {
-      // Typing in the blank editor starts a note.
-      const note = newNote(text);
+      // Typing in the blank editor starts a plain note; pasting there, one in the mode guessed.
+      const note = newNote(text, Date.now(), guess ?? "text");
       startedInEditor.current = note.id;
       change([...notes, note]);
       setSelectedId(note.id);
@@ -286,11 +390,90 @@ export default function ScratchView() {
       // Not allowed here: ⌘V in the editor works.
     }
     if (!text?.trim()) {
-      setPasteHint(text === null ? "Couldn't read the clipboard: press ⌘V in the editor." : "The clipboard is empty.");
+      setHint(text === null ? "Couldn't read the clipboard: press ⌘V in the editor." : "The clipboard is empty.");
       return;
     }
-    setPasteHint(null);
+    setHint(null);
     keepText(text);
+  };
+
+  const openPalette = () => setPalette({ selected: editor.current?.hasSelection() ?? false });
+
+  /** Runs the command on the selection (or the whole note), then goes back to the note. */
+  const runCommand = async (command: NoteCommand) => {
+    setPalette(null);
+    const target = editor.current;
+    if (!target) return;
+    const name = `${command.group}: ${command.title}`;
+    // Another note opened meanwhile (its editor mounted afresh): nothing to say about this one there.
+    const mount = editorKey.current.n;
+    try {
+      const result = await target.transform(command.run);
+      if (editorKey.current.n !== mount) return;
+      // After the edit, which cleared any message.
+      if (result === "changed") setCommandError(`${name}: the note changed while it ran, so nothing was replaced.`);
+      else setCommandError(null);
+    } catch (e) {
+      if (editorKey.current.n !== mount) return;
+      setCommandError(`${name}: ${toToolError(e).message}`);
+    }
+    target.focus();
+  };
+
+  const toggleWrap = () => {
+    setWrap(!wrap);
+    saveSwitch(WRAP_KEY, !wrap);
+  };
+
+
+  const toggleList = () => {
+    setListShown(!listShown);
+    saveSwitch(LIST_KEY, !listShown);
+  };
+
+  /** Opens the note picked in Quick Open, and goes on writing in it. */
+  const openFromQuickOpen = (note: Note) => {
+    setQuickOpen(false);
+    select(note.id);
+    focusEditor();
+  };
+
+  /**
+   * Not an edit: the note keeps its place and its days. Applied to the notes as they are then,
+   * so it can follow an edit made in the same moment.
+   */
+  const setLanguage = (note: Note, language: NoteLanguage) => change((all) => all.map((n) => (n.id === note.id ? { ...n, language } : n)));
+
+  // The language a note had before it was switched to Markdown: "Back to …" in the Markdown editor goes there.
+  const beforeMarkdown = useRef<{ id: string; language: NoteLanguage } | null>(null);
+  const backFromMarkdown = (note: Note): NoteLanguage => (beforeMarkdown.current?.id === note.id ? beforeMarkdown.current.language : "text");
+
+  /** Switches the open note's mode; in the blank editor, starts a note in it (to write Markdown from the first line). */
+  const setMode = (next: NoteMode) => {
+    if (selected) {
+      if (next === "markdown") beforeMarkdown.current = { id: selected.id, language: selected.language };
+      if (next !== modeOf(selected.language)) setLanguage(selected, languageForMode(next, selected.text));
+    } else if (next !== "text") {
+      const note = newNote("", Date.now(), languageForMode(next, ""));
+      startedInEditor.current = note.id;
+      change([...notes, note]);
+      setSelectedId(note.id);
+      focusEditor();
+    }
+  };
+
+
+  const toggleExpire = () => {
+    setExpire(!expire);
+    saveSwitch(EXPIRE_KEY, !expire);
+  };
+
+  /** A name emptied goes back to the first line, once left. */
+  const onTitleBlur = () => {
+    if (selected?.title !== undefined && !selected.title.trim()) {
+      const { title: _, ...rest } = selected;
+      change(notes.map((n) => (n.id === selected.id ? rest : n)));
+    }
   };
 
   const togglePin = (note: Note) => change(notes.map((n) => (n.id === note.id ? { ...n, pinned: !n.pinned } : n)));
@@ -322,19 +505,39 @@ export default function ScratchView() {
     if (!selected) setSelectedId(sorted(undo.notes)[0]?.id ?? null);
   };
 
-  // ⌘N new note, ⇧⌘V paste as a note, ⌘F search, ⌘Z undo a delete (outside a text field,
-  // where ⌘Z undoes typing). Only while Scratch is the tool on screen.
+  // ⌘N new note, ⇧⌘V paste as a note, ⇧⌘P the note's commands, ⌘P open a note, ⌘F search (Quick
+  // Open with the list hidden), ⌘Z undo a delete (outside a text field, where ⌘Z undoes typing),
+  // Notes' own keys. Only while Notes is the tool on screen.
   const onShortcut = useRef<(e: globalThis.KeyboardEvent) => void>(() => {});
   onShortcut.current = (e) => {
+    // ⌘+ / ⌘− / ⌘0: the notes' text size.
+    if (e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && !palette && !quickOpen && ["=", "+", "-", "0"].includes(e.key)) {
+      e.preventDefault();
+      const size = e.key === "0" ? DEFAULT_TEXT_STYLE.size : withSize(textStyle.size + (e.key === "-" ? -1 : 1));
+      changeTextStyle({ ...textStyle, size });
+      return;
+    }
+    // ⌥ changes the character too.
+    if (e.altKey && e.metaKey && !e.ctrlKey && !e.shiftKey && e.code === "KeyB" && !e.defaultPrevented && !palette && !quickOpen) {
+      e.preventDefault();
+      toggleList();
+      return;
+    }
     // Taken already: ⌘F in the note finds in the note.
-    if (e.defaultPrevented || !e.metaKey || e.ctrlKey || e.altKey || load.state === "loading") return;
+    if (e.defaultPrevented || !e.metaKey || e.ctrlKey || e.altKey || load.state === "loading" || palette || quickOpen) return;
     const key = e.key.toLowerCase();
     if (key === "n" && !e.shiftKey) startNew();
+    // The commands are JSON's: in a Code note (as its Commands button), and on JSON selected in a Text note.
+    else if (key === "p" && e.shiftKey) {
+      // Where they don't apply, ⇧⌘P says how to get them (it isn't ⌘P's Quick Open).
+      if (mode === "code" || (mode === "text" && editor.current?.hasSelection())) openPalette();
+      else setHint(COMMANDS_HINT[mode]);
+    } else if (key === "p" && notes.length) setQuickOpen(true);
     else if (key === "v" && e.shiftKey) void pasteNew();
-    else if (key === "f" && !e.shiftKey && searchBox.current) {
+    else if (key === "f" && !e.shiftKey && listShown && searchBox.current) {
       searchBox.current.focus();
       searchBox.current.select();
-    }
+    } else if (key === "f" && !e.shiftKey && !listShown && notes.length) setQuickOpen(true);
     else if (key === "z" && !e.shiftKey && undo && !isTextField(document.activeElement)) restore();
     else return;
     e.preventDefault();
@@ -353,11 +556,21 @@ export default function ScratchView() {
         description={META.description}
         actions={
           <>
-            <Button onClick={startNew} title="New note (⌘N)">
-              <Plus size={12} aria-hidden /> New
-            </Button>
-            <Button variant="primary" onClick={pasteNew} title="Keep what's on the clipboard as a note (⇧⌘V)">
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="Show the notes list"
+              aria-pressed={listShown}
+              title={listShown ? "Hide the notes list: ⌘P still opens a note (⌥⌘B)" : "Show the notes list (⌥⌘B)"}
+              onClick={toggleList}
+            >
+              {listShown ? <PanelLeftClose size={14} aria-hidden /> : <PanelLeftOpen size={14} aria-hidden />}
+            </button>
+            <Button onClick={pasteNew} title="Keep what's on the clipboard as a note (⇧⌘V)">
               <ClipboardPaste size={12} aria-hidden /> Paste as note
+            </Button>
+            <Button variant="primary" onClick={startNew} title="New note (⌘N)">
+              <Plus size={12} aria-hidden /> New note
             </Button>
           </>
         }
@@ -367,19 +580,23 @@ export default function ScratchView() {
           <Banner tone="error">{load.message} Notes you write now are kept only until the app closes, so the file isn't overwritten.</Banner>
         )}
         {load.state === "ready" && load.notice && <Banner tone="warning">{load.notice}</Banner>}
-        {pasteHint && <Banner tone="warning">{pasteHint}</Banner>}
+        {hint && <Banner tone="warning">{hint}</Banner>}
+        {commandError && <Banner tone="error">{commandError}</Banner>}
         <div className={styles.area}>
-        <div ref={layout} className={styles.layout}>
+        <div
+          ref={layout}
+          className={[styles.layout, !listShown && styles.listHidden].filter(Boolean).join(" ")}
+          onPasteCapture={(e) => {
+            pasted.current = (e.target as HTMLElement).closest('[aria-label="Note text"]') !== null;
+            // The paste's edit comes at once; a paste that changes nothing mustn't count for later typing.
+            requestAnimationFrame(() => (pasted.current = false));
+          }}
+        >
+          {listShown && (
           <Pane
             label="Notes"
             title={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
-            actions={
-              unpinned > 0 && (
-                <Button onClick={removeUnpinned} title={`Delete the ${unpinned} unpinned note${unpinned === 1 ? "" : "s"}; pinned ones stay`}>
-                  Clear unpinned
-                </Button>
-              )
-            }
+            actions={<ListMenu keepDays={KEEP_DAYS} expire={expire} onExpire={toggleExpire} unpinned={unpinned} onClearUnpinned={removeUnpinned} />}
           >
             {notes.length > 0 && (
               <SearchField ref={searchBox} className={styles.search} label="Search notes" placeholder="Search notes" shortcut="⌘F" value={query} onValueChange={onQuery} onKeyDown={onSearchKey} />
@@ -387,13 +604,14 @@ export default function ScratchView() {
             <ul ref={list} className={styles.list} aria-label="Saved notes" onKeyDown={onListKey}>
               {shown.map((n) => (
                 <li key={n.id}>
-                  <NoteItem note={n} now={now} query={query} current={n.id === selectedId} onOpen={() => select(n.id)} />
+                  <NoteItem note={n} now={now} query={query} expire={expire} current={n.id === selectedId} onOpen={() => select(n.id)} />
                 </li>
               ))}
             </ul>
             {load.state !== "loading" && notes.length === 0 && <p className={styles.empty}>Nothing saved yet. Type or paste in the editor.</p>}
             {notes.length > 0 && shown.length === 0 && <p className={styles.empty}>No note has “{query.trim()}”.</p>}
           </Pane>
+          )}
 
           <Pane
             label="Note"
@@ -405,8 +623,9 @@ export default function ScratchView() {
                 placeholder="Untitled"
                 spellCheck={false}
                 autoComplete="off"
-                value={selected ? titleOf(selected) : ""}
+                value={selected ? (selected.title ?? readable(titleOf(selected), language === "markdown")) : ""}
                 onChange={(e) => onTitle(e.target.value)}
+                onBlur={onTitleBlur}
                 onKeyDown={(e) => {
                   // Enter: on to the text.
                   if (e.key === "Enter") {
@@ -430,7 +649,15 @@ export default function ScratchView() {
                     className={styles.iconButton}
                     aria-label="Pin"
                     aria-pressed={selected.pinned}
-                    title={selected.pinned ? `Pinned: kept until you delete it. Unpin to delete it ${KEEP_DAYS} days after the last edit` : "Pin: kept until you delete it"}
+                    title={
+                      expire
+                        ? selected.pinned
+                          ? `Pinned: kept at the top until you delete it. Unpin to delete it ${KEEP_DAYS} days after the last edit`
+                          : "Pin: kept at the top, and until you delete it"
+                        : selected.pinned
+                          ? "Pinned: kept at the top. Click to unpin"
+                          : "Pin: keep at the top of the list"
+                    }
                     onClick={() => togglePin(selected)}
                   >
                     <Pin size={14} fill={selected.pinned ? "currentColor" : "none"} />
@@ -438,27 +665,90 @@ export default function ScratchView() {
                   <button type="button" className={styles.iconButton} aria-label="Delete note" title="Delete note (⌫ in the list)" onClick={() => remove(selected)}>
                     <Trash2 size={14} />
                   </button>
-                  {/* Not orange: Paste as note is this screen's main button. */}
-                  <CopyButton text={selected.text} shortcut primary={false} />
+                  {/* Not orange: New note is this screen's main button. */}
+                  <CopyButton text={selected.text} primary={false} />
                 </>
               )
             }
           >
+            {load.state !== "loading" &&
+              (language === "markdown" ? (
+                <Suspense fallback={null}>
+                  <MarkdownEditor
+                    ref={markdownEditor}
+                    key={editorKey.current.n}
+                    label="Note text"
+                    value={selected?.text ?? ""}
+                    onChange={onText}
+                    typography={typographyFor(textStyle, language)}
+                    highlight={query}
+                    back={
+                      selected
+                        ? {
+                            label: modeOf(backFromMarkdown(selected)) === "code" ? "Code" : "Text",
+                            go: () => setLanguage(selected, backFromMarkdown(selected)),
+                          }
+                        : undefined
+                    }
+                  />
+                </Suspense>
+              ) : (
+                <CodeEditor
+                  ref={editor}
+                  key={editorKey.current.n}
+                  label="Note text"
+                  placeholder="Type or paste anything to keep it for later"
+                  value={selected?.text ?? ""}
+                  onChange={onText}
+                  language={language}
+                  highlight={query}
+                  wrap={wrap}
+                  codeEditing
+                  typography={typographyFor(textStyle, language)}
+                />
+              ))}
             {load.state !== "loading" && (
-              <CodeEditor
-                key={editorKey.current.n}
-                label="Note text"
-                placeholder="Type or paste anything to keep it for later"
-                value={selected?.text ?? ""}
-                onChange={onText}
-                language={selected ? memo(languages, selected, (n) => languageOf(n.text)) : "text"}
-                highlight={query}
-              />
+              <div className={styles.noteBar}>
+                <Segmented label="Mode" options={MODES} value={mode} onChange={setMode} />
+                {selected && mode === "code" && (
+                  <span className={styles.languageField}>
+                    <select
+                      className={styles.language}
+                      aria-label="Language"
+                      title="The code's language, for its colors"
+                      value={language}
+                      onChange={(e) => setLanguage(selected, e.target.value as NoteLanguage)}
+                    >
+                      {CODE_LANGUAGES.map((l) => (
+                        <option key={l.value} value={l.value}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={12} aria-hidden />
+                  </span>
+                )}
+                {mode === "code" && <span className={styles.barDivider} aria-hidden />}
+                {mode === "code" && (
+                  <button type="button" className={styles.barButton} title="Format the JSON in the selection or the note (⇧⌘P)" onClick={openPalette}>
+                    <Command size={12} aria-hidden /> Commands
+                  </button>
+                )}
+                <span className={styles.barEnd}>
+                  <TextSettings
+                    style={textStyle}
+                    onChange={changeTextStyle}
+                    lineWrap={mode === "markdown" ? undefined : { on: wrap, set: (on) => on !== wrap && toggleWrap() }}
+                  />
+                </span>
+              </div>
             )}
           </Pane>
         </div>
         </div>
       </ToolBody>
+      {quickOpen && <QuickOpen notes={sorted(notes, editedAt)} now={now} onOpen={openFromQuickOpen} onClose={() => setQuickOpen(false)} />}
+      {palette && <CommandPalette selected={palette.selected} onRun={(c) => void runCommand(c)} onClose={() => setPalette(null)} />}
       <StatusBar>
         {undo && (
           <span className={styles.undo}>
@@ -471,7 +761,7 @@ export default function ScratchView() {
         <StatusText tone={typeof save === "object" ? "error" : undefined}>
           {typeof save === "object" ? `Not saved: ${save.error}` : load.state === "ready" ? (save === "saving" ? "Saving…" : "Saved") : load.state === "loading" ? "Loading…" : "Not saved"}
         </StatusText>
-        {expired > 0 && <StatusText>Removed {expired} note{expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days</StatusText>}
+        {expired > 0 && <StatusText>Deleted {expired} unpinned note{expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days</StatusText>}
         {selected && <StatusText>{sizeOf(selected.text)}</StatusText>}
       </StatusBar>
     </>
@@ -486,29 +776,32 @@ const count = (n: number, unit: string) => `${n.toLocaleString("en-US")} ${unit}
 /** "3 lines · 120 characters" */
 const sizeOf = (text: string) => `${count(lineCount(text), "line")} · ${count(text.length, "character")}`;
 
-function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: number; query: string; current: boolean; onOpen: () => void }) {
-  const title = titleOf(note);
+function NoteItem({ note, now, query, expire, current, onOpen }: { note: Note; now: number; query: string; expire: boolean; current: boolean; onOpen: () => void }) {
+  const title = memo(titles, note, shownTitle);
   // Searching: the line where the text is found, when the title doesn't show it.
-  const preview = (query && matchLine(note, query)) || memo(previews, note, previewOf);
+  const preview = (query && matchLine(note, query)) || memo(previews, note, shownPreview);
+  const markdown = note.language === "markdown";
   const left = daysLeft(note, now);
   return (
     <button type="button" data-id={note.id} className={styles.item} aria-current={current || undefined} onClick={onOpen}>
-      <span className={styles.itemTitle}>
-        <KindIcon note={note} />
+      <span className={[styles.itemTitle, markdown && styles.prose].filter(Boolean).join(" ")}>
+        {note.pinned && <Pin size={10} fill="currentColor" className={styles.pinned} aria-label="Pinned" />}
         <span className={title ? undefined : styles.untitled}>{title ? <Marked text={title} query={query} /> : "Untitled"}</span>
       </span>
-      {preview && (
-        <span className={styles.itemPreview}>
-          <Marked text={preview} query={query} />
+      {/* When it was edited, then the line after the title: notes with the same first line can be told apart. */}
+      <span className={styles.itemLine}>
+        <span className={styles.itemTime}>
+          {editedAgo(note.updated, now)}
+          {expire && !note.pinned && left <= EXPIRING_DAYS && (
+            <span className={styles.expiring} title={`Deleted in ${left} day${left === 1 ? "" : "s"} unless edited or pinned`}>
+              {" "}
+              · {left}d left
+            </span>
+          )}
         </span>
-      )}
-      <span className={styles.itemMeta}>
-        {note.pinned && <Pin size={10} fill="currentColor" className={styles.pinned} aria-label="Pinned" />}
-        {relativeTime(note.updated / 1000, now)}
-        {!note.pinned && left <= EXPIRING_DAYS && (
-          <span className={styles.expiring} title={`Deleted in ${left} day${left === 1 ? "" : "s"} unless edited or pinned`}>
-            {" "}
-            · {left}d left
+        {preview && (
+          <span className={[styles.itemPreview, markdown && styles.prose].filter(Boolean).join(" ")}>
+            <Marked text={preview} query={query} />
           </span>
         )}
       </span>
@@ -517,22 +810,13 @@ function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: numb
 }
 
 // A note's object only changes when it is edited: what is read from its text is worked out once per edit.
-const kinds = new WeakMap<Note, Target | null>();
+const titles = new WeakMap<Note, string>();
 const previews = new WeakMap<Note, string>();
-const languages = new WeakMap<Note, NoteLanguage>();
+
+
 function memo<T>(cache: WeakMap<Note, T>, note: Note, read: (note: Note) => T): T {
   if (!cache.has(note)) cache.set(note, read(note));
   return cache.get(note) as T;
-}
-
-// Same icons as the tools in the sidebar.
-const KIND_ICON: Record<Target, LucideIcon> = { json: Braces, url: Link, curl: Terminal };
-
-/** What the note is (JSON, URL, cURL or plain text), at a glance. */
-function KindIcon({ note }: { note: Note }) {
-  const kind = memo(kinds, note, (n) => targetOf(n.text));
-  const Icon = kind ? KIND_ICON[kind] : FileText;
-  return <Icon size={12} className={kind ? styles.kind : styles.plain} aria-label={kind ? TARGET_LABEL[kind] : "Text"} />;
 }
 
 /** `text` with each occurrence of `query` (any case) marked. */

@@ -52,6 +52,8 @@
   --radius: 6px;
   --radius-lg: 10px;
   --titlebar-h: 38px;
+  /* The collapsed sidebar. */
+  --rail-w: 52px;
   --transition-fast: 120ms ease-out;
 
   accent-color: var(--accent); /* native checkboxes */

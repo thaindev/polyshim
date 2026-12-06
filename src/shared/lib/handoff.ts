@@ -1,15 +1,16 @@
-// Sending text from one tool to another (Scratch → JSON …): the app opens the
+// Sending text from one tool to another (Notes → JSON …): the app opens the
 // tool, and the tool takes the text as its input, whether it was open already or
 // mounts because of it.
 
 import { useEffect, useRef } from "react";
 
-const pending = new Map<string, string>();
+// Each tool's texts not taken yet, in the order sent: two sent before the tool mounts both arrive.
+const pending = new Map<string, string[]>();
 const listeners = new Set<(toolId: string, open: boolean) => void>();
 
-/** `open: false` keeps the user where they are (Save to Scratch); the tool still gets the text. */
+/** `open: false` keeps the user where they are (Save to Notes); the tool still gets the text. */
 export function sendToTool(toolId: string, text: string, { open = true } = {}): void {
-  pending.set(toolId, text);
+  pending.set(toolId, [...(pending.get(toolId) ?? []), text]);
   for (const listener of [...listeners]) listener(toolId, open);
 }
 
@@ -25,10 +26,10 @@ export function useReceive(toolId: string, receive: (text: string) => void): voi
   ref.current = receive;
   useEffect(() => {
     const take = () => {
-      const text = pending.get(toolId);
-      if (text === undefined) return;
+      const texts = pending.get(toolId);
+      if (!texts) return;
       pending.delete(toolId);
-      ref.current(text);
+      for (const text of texts) ref.current(text);
     };
     take();
     return onSendToTool((id) => id === toolId && take());

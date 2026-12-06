@@ -27,8 +27,6 @@ const EVERYWHERE: ShortcutSection = {
   items: [
     { keys: ["⌘K"], action: "Search tools: ↵ opens the first match, ↓ goes into the list" },
     { keys: ["⌘/"], action: "Show this list" },
-    { keys: ["⌘Q"], action: "Quit (what is still unsaved is saved first)" },
-    { keys: ["←", "→"], action: "On the bar between two panes: make one wider" },
   ],
 };
 
@@ -37,36 +35,31 @@ const PARTS: Record<Part, ShortcutSection> = {
     title: "Code editor",
     items: [
       { keys: ["⌘F"], action: "Find, and replace where the text can be edited" },
-      { keys: ["⌘G", "⇧⌘G"], action: "Next / previous match (↵ / ⇧↵ in the find box)" },
-      { keys: ["⌘D"], action: "Also select the next occurrence of the selection" },
-      { keys: ["⌥⌘[", "⌥⌘]"], action: "Fold / unfold the block at the cursor" },
+      { keys: ["⌘G", "⇧⌘G"], action: "Next / previous match" },
     ],
   },
   tree: {
     title: "JSON tree view",
-    items: [
-      { keys: ["↑", "↓"], action: "Move between rows" },
-      { keys: ["→", "←"], action: "Expand / collapse, or go to the first child / the parent" },
-      { keys: ["↵"], action: "Expand or collapse (also Space)" },
-      { keys: ["home", "end"], action: "First / last row" },
-      { keys: ["⌘C"], action: "Copy the row's path" },
-    ],
+    items: [{ keys: ["⌘C"], action: "Copy the row's path" }],
   },
 };
 
 /** By tool id: the shared parts on its screen, and its own shortcuts. Tools with neither are left out. */
 export const TOOL_SHORTCUTS: Record<string, { uses?: Part[]; items?: Shortcut[] }> = {
-  scratch: {
+  notes: {
     uses: ["editor"],
     items: [
       { keys: ["⌘N"], action: "New note" },
       { keys: ["⇧⌘V"], action: "Keep what's on the clipboard as a note" },
+      { keys: ["⌘P"], action: "Open a note: find it by its title or text" },
       { keys: ["⌘F"], action: "Search notes (inside a note: find in that note)" },
-      { keys: ["↑", "↓"], action: "From search and in the list: go through the notes" },
-      { keys: ["↵"], action: "Write in the open note" },
-      { keys: ["⌫"], action: "In the list: delete the note" },
-      { keys: ["⌘Z"], action: "Undo a delete (outside the text)" },
-      { keys: ["⇧⌘C"], action: "Copy the note" },
+      { keys: ["↑", "↓", "↵"], action: "From search: go through the notes, then write in one" },
+      { keys: ["⌫", "⌘Z"], action: "In the list: delete the note, then undo it" },
+      { keys: ["⌥⌘B"], action: "Hide the notes list, or show it" },
+      { keys: ["⇧⌘P"], action: "Format, minify or sort JSON: a Code note's, or what is selected in a Text note" },
+      { keys: ["⌘B", "⌘I", "⌘E"], action: "Markdown note: bold / italic / code; type # - [] ``` to format a line" },
+      { keys: ["⇥", "⇧⇥"], action: "Indent / outdent (esc then ⇥ leaves the note)" },
+      { keys: ["⌘+", "⌘−", "⌘0"], action: "Larger / smaller text, or back to the usual size" },
     ],
   },
   json: {
@@ -75,11 +68,7 @@ export const TOOL_SHORTCUTS: Record<string, { uses?: Part[]; items?: Shortcut[] 
   },
   curl: {
     uses: ["editor"],
-    items: [
-      { keys: ["⌘Z", "⇧⌘Z"], action: "Undo / redo changes to the request (outside a text field)" },
-      { keys: ["⇧⌘C"], action: "Copy the generated code" },
-      { keys: ["←", "→"], action: "Between the request tabs (Headers, Body …)" },
-    ],
+    items: [{ keys: ["⌘Z", "⇧⌘Z"], action: "Undo / redo changes to the request (outside a text field)" }],
   },
   // A JSON result shows in an editor or a tree.
   codec: { uses: ["editor", "tree"] },

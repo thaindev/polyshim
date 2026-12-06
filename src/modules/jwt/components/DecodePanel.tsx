@@ -11,7 +11,7 @@ import { useMemo } from "react";
 import { type RunState, isPending, lastResult } from "../../../shared/hooks/useAutoRun";
 import { CopyIconButton, Select, TextArea } from "../../../shared/ui";
 import { CodeEditor } from "../../../shared/ui/code/CodeEditor";
-import { ClearButton, CopyButton, IoLayout, Pane, PaneError, SaveToScratchButton } from "../../../shared/ui/IoPanes";
+import { ClearButton, CopyButton, IoLayout, Pane, PaneError, SaveToNotesButton } from "../../../shared/ui/IoPanes";
 import { FieldGrid, FieldRow, StatusBar, StatusText, ToolBody } from "../../../shared/ui/layout";
 import { type Claim, readClaims, tokenTiming } from "../model/claims";
 import { type JwtForm, SECRET_ENCODINGS, isHmac, keyPlaceholder, secretWhitespaceHint } from "../model/form";
@@ -89,7 +89,7 @@ export function DecodePanel(props: {
             label="Decoded"
             title="Decoded"
             busy={pending}
-            actions={result && (<><SaveToScratchButton text={pending ? "" : result.payload} /><CopyButton text={pending ? "" : result.payload} label="Copy payload" /></>)}
+            actions={result && (<><SaveToNotesButton text={pending ? "" : result.payload} /><CopyButton text={pending ? "" : result.payload} label="Copy payload" /></>)}
           >
             {state.status === "error" && request ? (
               <PaneError message={state.error.message} />

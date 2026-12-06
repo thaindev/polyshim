@@ -10,6 +10,11 @@
   flex-direction: column;
 }
 
+/* The macOS window buttons reach past the collapsed sidebar: tool headers start after them. */
+.besideRail {
+  --header-inset: 32px;
+}
+
 .slot {
   flex: 1;
   min-height: 0;

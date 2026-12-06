@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -181,45 +180,29 @@ export function ClearButton(props: { onClear: () => void; disabled: boolean }) {
 
 /**
  * Copies `text`; `label` says what (e.g. "Copy payload") when the pane shows
- * more than one thing. With `shortcut`, ⇧⌘C copies too while the button is on
- * screen (tools stay mounted, hidden, when another one is open). Orange unless
- * `primary` is false, for a screen whose main button is another one, or while
- * there is nothing to copy.
+ * more than one thing. Orange unless `primary` is false, for a screen whose
+ * main button is another one, or while there is nothing to copy.
  */
-export function CopyButton({ text, label = "Copy", shortcut, primary = true }: { text: string; label?: string; shortcut?: boolean; primary?: boolean }) {
+export function CopyButton({ text, label = "Copy", primary = true }: { text: string; label?: string; primary?: boolean }) {
   const [copied, setCopied] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
   const copy = async () => {
     await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
-  const copyRef = useRef(copy);
-  copyRef.current = copy;
-  useEffect(() => {
-    if (!shortcut) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const el = button.current;
-      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.key.toLowerCase() !== "c" || !el || el.disabled || el.closest("[hidden]")) return;
-      e.preventDefault();
-      void copyRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shortcut]);
   return (
-    <Button ref={button} variant={primary && text ? "primary" : undefined} onClick={copy} disabled={!text} title={shortcut ? "Copy (⇧⌘C)" : undefined}>
+    <Button variant={primary && text ? "primary" : undefined} onClick={copy} disabled={!text}>
       {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
       {copied ? "Copied" : label}
     </Button>
   );
 }
 
-/** Keeps `text` in Scratch (as a new note) without leaving this tool. */
-export function SaveToScratchButton({ text }: { text: string }) {
+/** Keeps `text` in Notes (as a new note) without leaving this tool. */
+export function SaveToNotesButton({ text }: { text: string }) {
   const [saved, setSaved] = useState(false);
   const save = () => {
-    sendToTool("scratch", text, { open: false });
+    sendToTool("notes", text, { open: false });
     setSaved(true);
     setTimeout(() => setSaved(false), 1200);
   };
@@ -227,8 +210,8 @@ export function SaveToScratchButton({ text }: { text: string }) {
     <button
       type="button"
       className={`${ui.copyIcon} ${saved ? ui.copied : ""}`}
-      aria-label="Save to Scratch"
-      title={saved ? "Saved to Scratch" : "Save to Scratch: keep this for later"}
+      aria-label="Save to Notes"
+      title={saved ? "Saved to Notes" : "Save to Notes: keep this for later"}
       disabled={!text}
       onClick={save}
     >

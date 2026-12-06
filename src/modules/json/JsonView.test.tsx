@@ -235,12 +235,12 @@ describe("JsonView", () => {
     expect(screen.getByLabelText("JSON input")).toHaveValue("[1]");
   });
 
-  it("takes text opened from Scratch, and can put back what was here", async () => {
+  it("takes text opened from Notes, and can put back what was here", async () => {
     render(<JsonView />);
     await paste('{"mine":1}');
-    act(() => sendToTool("json", '{"from":"scratch"}'));
-    expect(screen.getByLabelText("JSON input")).toHaveValue('{"from":"scratch"}');
-    expect(screen.getByRole("note")).toHaveTextContent("Opened from Scratch");
+    act(() => sendToTool("json", '{"from":"notes"}'));
+    expect(screen.getByLabelText("JSON input")).toHaveValue('{"from":"notes"}');
+    expect(screen.getByRole("note")).toHaveTextContent("Opened from Notes");
     await userEvent.click(screen.getByRole("button", { name: "Revert" }));
     expect(screen.getByLabelText("JSON input")).toHaveValue('{"mine":1}');
   });

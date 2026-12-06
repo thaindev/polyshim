@@ -1,4 +1,4 @@
-// Work that must finish before the app quits (Scratch saving its last keys).
+// Work that must finish before the app quits (Notes saving its last keys).
 // Rust asks with `app:before-quit` and waits for `app_quit` (see src-tauri/src/quit.rs).
 
 import { invoke, isTauri } from "@tauri-apps/api/core";

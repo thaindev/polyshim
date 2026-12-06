@@ -6,7 +6,7 @@ Setup, commands, structure, conventions and how to add a tool are in `CONTRIBUTI
 
 - `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`; plus `pnpm test:rust` and `cargo clippy` when touching `src-tauri`.
 - UI changes: look at a screenshot from an e2e test (`page.screenshot` into `test-results/`), in both themes. The theme is forced by the toggle (`getByRole("radio", { name: "Light" })`), so `emulateMedia` alone isn't enough.
-- Unit tests mock `CodeEditor` as a `<textarea>` (see `ScratchView.test.tsx`); real CodeMirror behaviour is covered in `CodeEditor.test.tsx` and e2e.
+- Unit tests mock `CodeEditor` as a `<textarea>` (see `NotesView.test.tsx`); real CodeMirror behaviour is covered in `CodeEditor.test.tsx` and e2e.
 
 ## Always
 

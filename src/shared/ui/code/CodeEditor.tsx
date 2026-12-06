@@ -1,10 +1,12 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
-import { bracketMatching, foldGutter, foldKeymap, syntaxHighlighting } from "@codemirror/language";
-import { search, searchKeymap } from "@codemirror/search";
-import { Annotation, Compartment, EditorState, type Extension, Prec, RangeSet } from "@codemirror/state";
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { Annotation, Compartment, EditorSelection, EditorState, type Extension, Prec, RangeSet } from "@codemirror/state";
 import {
   Decoration,
+  drawSelection,
   EditorView,
   highlightActiveLine,
   type DecorationSet,
@@ -13,17 +15,39 @@ import {
   lineNumbers,
   MatchDecorator,
   placeholder as placeholderExt,
+  rectangularSelection,
   type ViewUpdate,
   ViewPlugin,
 } from "@codemirror/view";
-import { useEffect, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { flushSync } from "react-dom";
 import { type CodeLanguage, loadLanguage } from "./languages";
 import { createSearchPanel } from "./SearchPanel";
 import { editorTheme, highlightStyle } from "./theme";
 import styles from "./code.module.css";
 
+export interface Typography {
+  font: "mono" | "sans";
+  size: number;
+  lineHeight: number;
+}
+
+/** What a tool can do to an editable editor's text from outside it (e.g. a command). */
+export interface CodeEditorHandle {
+  /** Whether some text is selected (not only cursors). */
+  hasSelection(): boolean;
+  /**
+   * Replaces each selected range (or the whole document, when nothing is selected) with what
+   * `edit` gives for its text, as one undo step. "changed": the text changed (or the editor
+   * went away) while `edit` ran, so nothing was replaced. Rejects with what `edit` rejected
+   * with, replacing nothing.
+   */
+  transform(edit: (text: string) => string | Promise<string>): Promise<"done" | "changed">;
+  focus(): void;
+}
+
 export interface CodeEditorProps {
+  ref?: Ref<CodeEditorHandle>;
   value: string;
   /** Omit for a read-only viewer (still selectable and copyable). */
   onChange?: (value: string) => void;
@@ -40,8 +64,16 @@ export interface CodeEditorProps {
   onModEnter?: () => void;
   /** Line numbers and fold markers; off for short snippets. Default true. */
   gutters?: boolean;
-  /** Wrap long lines (default true); off, they scroll sideways. Read at mount: remount to change. */
+  /** Wrap long lines (default true); off, they scroll sideways. Can change while mounted. */
   wrap?: boolean;
+  /**
+   * Editing as in a code editor: several cursors (⌥-click, ⇧⌥-drag for a column, ⌘D),
+   * Tab indents (Esc then Tab leaves the editor), brackets and quotes close themselves,
+   * the selection's other occurrences are marked. Read at mount; only when editable.
+   */
+  codeEditing?: boolean;
+  /** The text's font, size (px) and line height; the theme's when omitted. Can change while mounted. */
+  typography?: Typography;
   /** Marks every occurrence of this text, ignoring case (e.g. what a list was searched for). */
   highlight?: string;
 }
@@ -76,6 +108,8 @@ export function CodeEditor(props: CodeEditorProps) {
   const errorCompartment = useRef(new Compartment());
   const languageCompartment = useRef(new Compartment());
   const highlightCompartment = useRef(new Compartment());
+  const wrapCompartment = useRef(new Compartment());
+  const typographyCompartment = useRef(new Compartment());
   /** The language the editor is set up with; a changed `language` prop is applied below. */
   const appliedLanguage = useRef<string>(language);
   /** Pending debounced `onChange` for large documents. */
@@ -102,15 +136,31 @@ export function CodeEditor(props: CodeEditorProps) {
 
   useEffect(() => {
     const editable = onChangeRef.current !== undefined;
+    const codeEditing = editable && props.codeEditing === true;
     const extensions: Extension[] = [
       props.gutters === false ? [] : [lineNumbers(), foldGutter(), highlightActiveLineGutter()],
       bracketMatching(),
       syntaxHighlighting(highlightStyle),
       editorTheme,
-      props.wrap === false ? [] : EditorView.lineWrapping,
+      wrapCompartment.current.of(props.wrap === false ? [] : EditorView.lineWrapping),
+      // Over the editor's own theme (same selectors), which comes first otherwise.
+      Prec.highest(typographyCompartment.current.of(typographyTheme(props.typography))),
       EditorView.contentAttributes.of({ "aria-label": label }),
       // ⌘F / ⌘G / ⇧⌘G; the panel hides Replace when the editor is read-only.
       search({ top: true, createPanel: createSearchPanel }),
+      codeEditing
+        ? [
+            EditorState.allowMultipleSelections.of(true),
+            drawSelection(),
+            // As in VS Code on macOS: ⌥-click adds a cursor (⌘-click too, CodeMirror's own), ⇧⌥-drag selects a column.
+            EditorView.clickAddsSelectionRange.of((e) => (e.altKey && !e.shiftKey) || e.metaKey),
+            rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey && e.button === 0 }),
+            highlightSelectionMatches(),
+            closeBrackets(),
+            indentOnInput(),
+            keymap.of([...closeBracketsKeymap, indentWithTab]),
+          ]
+        : [],
       keymap.of([...defaultKeymap, ...foldKeymap, ...searchKeymap, ...(editable ? historyKeymap : [])]),
       languageCompartment.current.of(language === "json" ? json() : []),
       placeholder ? placeholderExt(placeholder) : [],
@@ -178,6 +228,15 @@ export function CodeEditor(props: CodeEditorProps) {
   }, [language]);
 
   useEffect(() => {
+    view.current?.dispatch({ effects: wrapCompartment.current.reconfigure(props.wrap === false ? [] : EditorView.lineWrapping) });
+  }, [props.wrap]);
+
+  const { font, size, lineHeight } = props.typography ?? {};
+  useEffect(() => {
+    view.current?.dispatch({ effects: typographyCompartment.current.reconfigure(typographyTheme(props.typography)) });
+  }, [font, size, lineHeight]);
+
+  useEffect(() => {
     view.current?.dispatch({ effects: highlightCompartment.current.reconfigure(matchHighlighter(props.highlight)) });
   }, [props.highlight]);
 
@@ -197,6 +256,45 @@ export function CodeEditor(props: CodeEditorProps) {
     v.dispatch({ effects: errorCompartment.current.reconfigure(errorLineDecoration(v.state, errorLine)) });
   }, [errorLine, value]);
 
+  useImperativeHandle(
+    props.ref,
+    () => ({
+      hasSelection: () => view.current?.state.selection.ranges.some((r) => !r.empty) ?? false,
+      focus: () => view.current?.focus(),
+      async transform(edit) {
+        const v = view.current;
+        if (!v) return "changed";
+        const { state } = v;
+        const ranges = state.selection.ranges.some((r) => !r.empty) ? state.selection.ranges.filter((r) => !r.empty) : [{ from: 0, to: state.doc.length }];
+        // One after another: a command may call the backend.
+        const texts: string[] = [];
+        for (const range of ranges) texts.push(await edit(state.sliceDoc(range.from, range.to)));
+        if (view.current !== v || v.state.doc !== state.doc) return "changed";
+        const changes = ranges.map((range, i) => ({ from: range.from, to: range.to, insert: texts[i] }));
+        // Replaced text stays selected, so the next command works on it; a whole document
+        // replaced keeps the cursor where it was.
+        const all = ranges.length === 1 && ranges[0].from === 0 && ranges[0].to === state.doc.length && state.selection.main.empty;
+        const mapped = state.changes(changes);
+        v.dispatch({
+          changes: mapped,
+          selection: all
+            ? EditorSelection.cursor(Math.min(state.selection.main.head, mapped.newLength))
+            : EditorSelection.create(
+                ranges.map((range, i) => {
+                  const start = mapped.mapPos(range.from, -1);
+                  return EditorSelection.range(start, start + texts[i].length);
+                }),
+                ranges.length === state.selection.ranges.length ? state.selection.mainIndex : 0,
+              ),
+          scrollIntoView: true,
+          userEvent: "input.command",
+        });
+        return "done";
+      },
+    }),
+    [],
+  );
+
   const jumpSeq = props.jumpTo?.seq;
   useEffect(() => {
     const v = view.current;
@@ -210,6 +308,14 @@ export function CodeEditor(props: CodeEditorProps) {
   }, [jumpSeq]);
 
   return <div ref={host} className={styles.editor} />;
+}
+
+function typographyTheme(t: Typography | undefined): Extension {
+  if (!t) return [];
+  return EditorView.theme({
+    "&": { fontSize: `${t.size}px` },
+    ".cm-scroller": { fontFamily: t.font === "mono" ? "var(--mono)" : "var(--font)", lineHeight: String(t.lineHeight) },
+  });
 }
 
 function errorLineDecoration(state: EditorState, line: number | null | undefined): Extension {

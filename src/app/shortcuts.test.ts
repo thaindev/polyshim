@@ -13,12 +13,12 @@ describe("shortcuts", () => {
     const curl = shortcutsFor("curl");
     expect(titles(curl.sections)).toEqual(["cURL", "Code editor", "Everywhere"]);
     expect(curl.sections[0].current).toBe(true);
-    expect(titles(curl.others)).toEqual(["Scratch", "JSON"]);
+    expect(titles(curl.others)).toEqual(["Notes", "JSON"]);
   });
 
   it("shows only what applies to a tool without shortcuts of its own", () => {
     expect(titles(shortcutsFor("codec").sections)).toEqual(["Code editor", "JSON tree view", "Everywhere"]);
     expect(titles(shortcutsFor("hash").sections)).toEqual(["Everywhere"]);
-    expect(titles(shortcutsFor("hash").others)).toEqual(["Scratch", "JSON", "cURL"]);
+    expect(titles(shortcutsFor("hash").others)).toEqual(["Notes", "JSON", "cURL"]);
   });
 });

@@ -1,0 +1,405 @@
+/* Sized by its own width, not the window's: the sidebar takes part of the window. */
+.area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) 1fr;
+  gap: 14px;
+}
+
+/* The note's name, edited in place: looks like a title until focused. */
+.noteTitle {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.noteTitle:hover {
+  border-color: var(--border);
+}
+
+.noteTitle:focus {
+  border-color: var(--accent);
+  outline: none;
+  background: var(--field);
+}
+
+.noteTitle::placeholder,
+.untitled {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* The pane's title slot shrinks with the header. */
+.layout section > div > span:has(> .noteTitle) {
+  min-width: 0;
+}
+
+.search {
+  margin: 8px 8px 4px;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.item:hover {
+  background: var(--hover);
+}
+
+.item[aria-current] {
+  background: var(--accent-soft);
+}
+
+.itemTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+
+.itemTitle span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.itemTitle svg {
+  flex-shrink: 0;
+}
+
+/* When it was edited, then the line after the title. */
+.itemLine {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.itemTime {
+  flex-shrink: 0;
+}
+
+.itemTime:not(:last-child)::after {
+  content: "·";
+  margin-left: 6px;
+}
+
+.itemPreview {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+}
+
+/* A Markdown note's title and preview read as text. */
+.itemTitle.prose,
+.itemPreview.prose {
+  font-family: var(--font);
+}
+
+.pinned {
+  color: var(--accent);
+}
+
+.expiring {
+  color: var(--warn);
+}
+
+.empty {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* "Note deleted · Undo" in the status bar, so nothing above the notes moves. */
+.undo {
+  display: inline-flex;
+  gap: 6px;
+  color: var(--text);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.iconButton[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/* Narrow: the list above the note, so the note keeps its full width. */
+@container (max-width: 640px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(120px, 30%) 1fr;
+  }
+}
+
+/* The list hidden (⌥⌘B): the note takes all the room; ⌘P opens another. */
+.layout.listHidden {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+/* What the list was searched for; same look as matches in the note. */
+.mark {
+  padding: 0;
+  border-radius: 2px;
+  background: var(--warn-bg);
+  color: inherit;
+}
+
+/* Under the note, like a code editor's status bar: its language and line wrapping. */
+.noteBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* The menu drawn by us, not WebKit (which keeps its own gray box in dark mode). */
+.languageField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.languageField svg {
+  position: absolute;
+  right: 4px;
+  pointer-events: none;
+}
+
+.languageField:hover {
+  color: var(--text);
+}
+
+.language {
+  appearance: none;
+  padding: 2px 20px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.language:hover {
+  background: var(--hover);
+}
+
+.language:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Text buttons in the bar under the note: quiet, like the language menu. */
+.barButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.barButton:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Markdown formatting and the JSON commands, at the start of the bar. */
+.formats {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The note's settings, at the bar's right end. */
+.barEnd {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.barDivider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+/* The notes' text settings, opened over the note from the bar. */
+.textSettings,
+.listMenu {
+  position: relative;
+}
+
+/* The list's "⋯" menu: below its button. */
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.menuItem:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.menuItem:disabled {
+  color: var(--muted);
+}
+
+.menuCheck {
+  display: inline-flex;
+  width: 12px;
+  color: var(--accent);
+}
+
+.popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  width: max-content;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  white-space: nowrap;
+}
+
+.popoverLabel {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.size {
+  min-width: 44px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.size:hover {
+  background: var(--hover);
+}
+
+.iconButton:disabled {
+  opacity: 0.4;
+  background: transparent;
+}

@@ -1,0 +1,391 @@
+/* A Markdown note's editor: a document, styled with the app's tokens (light and dark). */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Like Jira's: above the text. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Menus drawn by us, not WebKit (which keeps its own gray box in dark mode). */
+.selectField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.selectField svg {
+  position: absolute;
+  right: 4px;
+  pointer-events: none;
+}
+
+.selectField:hover {
+  color: var(--text);
+}
+
+.select {
+  appearance: none;
+  padding: 2px 20px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.select:hover {
+  background: var(--hover);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.blockStyle {
+  margin-right: 4px;
+  color: var(--text);
+}
+
+/* Said before the first edit of a note Markdown would write differently. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: var(--fs-xs);
+}
+
+.notice svg {
+  flex-shrink: 0;
+  color: var(--warn);
+}
+
+.notice span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Find and replace (⌘F), under the toolbar. */
+.findBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-xs);
+}
+
+.findInput {
+  flex: 1 1 0;
+  min-width: 60px;
+  max-width: 200px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.findInput:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.findCount {
+  flex-shrink: 0;
+  min-width: 52px;
+  color: var(--muted);
+}
+
+.findText {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.findText:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.findText:disabled,
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Matches, as the code editors mark them. */
+.content :global(.find-match) {
+  border-radius: 2px;
+  background: var(--warn-bg);
+}
+
+.content :global(.find-current) {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 16px 24px;
+  color: var(--text);
+}
+
+.content :global(.ProseMirror) {
+  min-height: 100%;
+  outline: none;
+}
+
+.content :global(.ProseMirror) > * + * {
+  margin-top: 0.5em;
+}
+
+.content :global(.ProseMirror) p {
+  margin: 0;
+}
+
+.content :global(.ProseMirror) h1,
+.content :global(.ProseMirror) h2,
+.content :global(.ProseMirror) h3 {
+  margin: 0.8em 0 0.2em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.content :global(.ProseMirror) h1 {
+  font-size: 1.6em;
+}
+
+.content :global(.ProseMirror) h2 {
+  font-size: 1.35em;
+}
+
+.content :global(.ProseMirror) h3 {
+  font-size: 1.15em;
+}
+
+.content :global(.ProseMirror) > :first-child {
+  margin-top: 0;
+}
+
+.content :global(.ProseMirror) ul,
+.content :global(.ProseMirror) ol {
+  margin: 0.25em 0;
+  padding-left: 1.5em;
+}
+
+.content :global(.ProseMirror) li > p {
+  margin: 0;
+}
+
+/* Tasks: a checkbox, then the text. */
+.content :global(.ProseMirror) ul[data-type="taskList"] {
+  padding-left: 0.25em;
+  list-style: none;
+}
+
+.content :global(.ProseMirror) ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.content :global(.ProseMirror) ul[data-type="taskList"] > li > label {
+  flex-shrink: 0;
+  margin-top: 0.15em;
+}
+
+.content :global(.ProseMirror) ul[data-type="taskList"] > li > label input {
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.content :global(.ProseMirror) ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.content :global(.ProseMirror) ul[data-type="taskList"] > li[data-checked="true"] > div {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.content :global(.ProseMirror) blockquote {
+  margin: 0.25em 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.content :global(.ProseMirror) code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--hover);
+  color: var(--code-string);
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.content :global(.ProseMirror) a {
+  color: var(--accent-text);
+}
+
+.content :global(.ProseMirror) hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.content :global(.ProseMirror) p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* A code block: a box, its language and Copy above the code. */
+.codeBlock {
+  margin: 0.5em 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 0;
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+}
+
+.codeCopy {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.codeCopy:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.codeBlock pre {
+  margin: 0;
+  padding: 4px 12px 8px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+
+/* Beats the inline code's look (.ProseMirror code); block, so its content (a div) adds no empty lines. */
+.content :global(.ProseMirror) .codeBlock pre code {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+}
+
+/* Colors of the code (highlight.js's classes), as in the code editors. */
+.codeBlock :global(.hljs-attr),
+.codeBlock :global(.hljs-property),
+.codeBlock :global(.hljs-type),
+.codeBlock :global(.hljs-title),
+.codeBlock :global(.hljs-built_in) {
+  color: var(--code-key);
+}
+
+.codeBlock :global(.hljs-string),
+.codeBlock :global(.hljs-regexp) {
+  color: var(--code-string);
+}
+
+.codeBlock :global(.hljs-number) {
+  color: var(--code-number);
+}
+
+.codeBlock :global(.hljs-keyword),
+.codeBlock :global(.hljs-literal),
+.codeBlock :global(.hljs-selector-tag),
+.codeBlock :global(.hljs-name) {
+  color: var(--code-keyword);
+}
+
+.codeBlock :global(.hljs-comment) {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.codeBlock :global(.hljs-punctuation),
+.codeBlock :global(.hljs-meta) {
+  color: var(--muted);
+}

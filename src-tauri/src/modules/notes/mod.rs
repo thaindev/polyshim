@@ -1,4 +1,4 @@
-//! Scratch notes: one JSON file in the app's data folder. The frontend owns
+//! notes: one JSON file in the app's data folder. The frontend owns
 //! the format; this only reads and writes the file.
 
 use std::fs;

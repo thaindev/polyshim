@@ -7,6 +7,16 @@ import { ToolSlot } from "./ToolSlot";
 import styles from "./App.module.css";
 
 const LAST_TOOL_KEY = "polyshim:lastTool";
+/** "collapsed" while the sidebar shows only icons. */
+const SIDEBAR_KEY = "polyshim:sidebar";
+
+function loadCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === "collapsed";
+  } catch {
+    return false;
+  }
+}
 
 function initialToolId(): string {
   const fallback = MODULES.find(isAvailable)?.id ?? "";
@@ -23,6 +33,16 @@ export function App() {
   // Tools opened this session, kept mounted so their data survives switching.
   const [openedIds, setOpenedIds] = useState(() => (activeId ? [activeId] : []));
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const toggleSidebar = () =>
+    setCollapsed((was) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, was ? "open" : "collapsed");
+      } catch {
+        // Persistence is a convenience only.
+      }
+      return !was;
+    });
   const opened = MODULES.filter((m) => openedIds.includes(m.id) && isAvailable(m));
 
   const select = (id: string) => {
@@ -35,8 +55,8 @@ export function App() {
     }
   };
 
-  // A tool sent text to another one (Scratch → JSON …): open that one, or load it
-  // hidden so it can take the text (Save to Scratch keeps the user where they are).
+  // A tool sent text to another one (Notes → JSON …): open that one, or load it
+  // hidden so it can take the text (Save to Notes keeps the user where they are).
   const selectRef = useRef(select);
   selectRef.current = select;
   useEffect(
@@ -51,9 +71,10 @@ export function App() {
   // ⌘/ shows (or hides) the keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.key !== "/") return;
-      e.preventDefault();
+      if (!e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== "/") return;
       setShowShortcuts((shown) => !shown);
+      e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -61,8 +82,8 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Sidebar activeId={activeId} onSelect={select} onShowShortcuts={() => setShowShortcuts(true)} />
-      <main className={styles.main}>
+      <Sidebar activeId={activeId} onSelect={select} onShowShortcuts={() => setShowShortcuts(true)} collapsed={collapsed} onToggle={toggleSidebar} />
+      <main className={[styles.main, collapsed && styles.besideRail].filter(Boolean).join(" ")}>
         {opened.map((m) => (
           <ToolSlot key={m.id} module={m} active={m.id === activeId} />
         ))}

@@ -215,7 +215,7 @@ describe("CurlView", () => {
     expect(screen.getByLabelText("Pasted command")).toHaveFocus();
   });
 
-  it("wraps code lines or not, and copies with ⇧⌘C", async () => {
+  it("wraps code lines or not", async () => {
     localStorage.removeItem("polyshim:curl:wrap");
     render(<CurlView />);
     paste("curl https://a.com");
@@ -225,11 +225,6 @@ describe("CurlView", () => {
     expect(wrap).toHaveAttribute("aria-pressed", "false");
     expect(localStorage.getItem("polyshim:curl:wrap")).toBe("off");
     localStorage.removeItem("polyshim:curl:wrap");
-
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.keyDown(window, { key: "C", metaKey: true, shiftKey: true });
-    expect(writeText).toHaveBeenCalledWith(code());
   });
 
   it("hides secrets in the code, reading them from environment variables", async () => {

@@ -188,7 +188,7 @@ describe("UrlView", () => {
     expect(parts().getByLabelText("Fragment")).toHaveValue("");
   });
 
-  it("takes a URL opened from Scratch; Back returns to the one that was here", async () => {
+  it("takes a URL opened from Notes; Back returns to the one that was here", async () => {
     render(<UrlView />);
     paste("https://mine.example.com/a");
     act(() => sendToTool("url", "https://scratch.example.com/b"));

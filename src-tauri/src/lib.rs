@@ -7,6 +7,8 @@ mod quit;
 pub fn run() {
     measure::mark_run_start();
     tauri::Builder::default()
+        // Opens the window where and how big it was left; saved on quitting (see quit.rs).
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(quit::WINDOW_STATE).build())
         .menu(quit::menu)
         .on_menu_event(|app, event| quit::on_menu(app, event.id().as_ref()))
         .setup(|app| {

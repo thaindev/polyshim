@@ -1,9 +1,12 @@
+import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodeEditor, LARGE_DOC_CHANGE_DEBOUNCE_MS, LARGE_DOC_CHARS } from "./CodeEditor";
+import { undo } from "@codemirror/commands";
+import { createRef } from "react";
+import { CodeEditor, type CodeEditorHandle, LARGE_DOC_CHANGE_DEBOUNCE_MS, LARGE_DOC_CHARS } from "./CodeEditor";
 
 const viewOf = (label: string) => EditorView.findFromDOM(screen.getByLabelText(label))!;
 
@@ -163,5 +166,87 @@ describe("CodeEditor", () => {
     expect(marks()).toEqual(["Token", "token"]);
     rerender(<CodeEditor label="Code" value="Token and token" language="text" highlight="" />);
     expect(marks()).toEqual([]);
+  });
+
+  it("wraps long lines, and changes that while mounted", () => {
+    const { rerender } = render(<CodeEditor label="Code" value="x" />);
+    const view = viewOf("Code");
+    expect(view.contentDOM).toHaveClass("cm-lineWrapping");
+    rerender(<CodeEditor label="Code" value="x" wrap={false} />);
+    expect(viewOf("Code")).toBe(view);
+    expect(view.contentDOM).not.toHaveClass("cm-lineWrapping");
+  });
+
+  it("edits like a code editor with codeEditing: several cursors, Tab indents, brackets close", () => {
+    const onChange = vi.fn();
+    render(<CodeEditor label="Code" value={"a\nb"} onChange={onChange} language="text" codeEditing />);
+    const view = viewOf("Code");
+    expect(view.state.facet(EditorState.allowMultipleSelections)).toBe(true);
+    // A cursor at the start of each line: typing goes to both.
+    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(2)]) });
+    view.dispatch(view.state.replaceSelection("-"));
+    expect(view.state.doc.toString()).toBe("-a\n-b");
+
+    const key = (k: string, init: KeyboardEventInit = {}) => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+    view.dispatch({ selection: EditorSelection.cursor(0) });
+    key("Tab");
+    expect(view.state.doc.line(1).text).toMatch(/^\s+-a$/);
+    key("Tab", { shiftKey: true });
+    expect(view.state.doc.line(1).text).toBe("-a");
+  });
+
+  it("leaves Tab, several cursors and brackets alone without codeEditing", () => {
+    render(<CodeEditor label="Code" value="a" onChange={() => {}} />);
+    const view = viewOf("Code");
+    expect(view.state.facet(EditorState.allowMultipleSelections)).toBe(false);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    view.contentDOM.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    expect(view.state.doc.toString()).toBe("a");
+  });
+
+  describe("transform", () => {
+    const setup = (value: string) => {
+      const ref = createRef<CodeEditorHandle>();
+      const onChange = vi.fn();
+      render(<CodeEditor ref={ref} label="Code" value={value} onChange={onChange} language="text" codeEditing />);
+      return { handle: ref.current!, view: viewOf("Code"), onChange };
+    };
+
+    it("changes the whole text when nothing is selected, as one undo step", async () => {
+      const { handle, view, onChange } = setup("b\na");
+      expect(handle.hasSelection()).toBe(false);
+      await act(() => handle.transform((t) => t.split("\n").sort().join("\n")));
+      expect(view.state.doc.toString()).toBe("a\nb");
+      expect(onChange).toHaveBeenLastCalledWith("a\nb");
+      undo(view);
+      expect(view.state.doc.toString()).toBe("b\na");
+    });
+
+    it("changes each selected range, and keeps the results selected", async () => {
+      const { handle, view } = setup("ab cd ef");
+      view.dispatch({ selection: EditorSelection.create([EditorSelection.range(0, 2), EditorSelection.range(6, 8)]) });
+      expect(handle.hasSelection()).toBe(true);
+      await act(() => handle.transform(async (t) => `[${t.toUpperCase()}]`));
+      expect(view.state.doc.toString()).toBe("[AB] cd [EF]");
+      expect(view.state.selection.ranges.map((r) => view.state.sliceDoc(r.from, r.to))).toEqual(["[AB]", "[EF]"]);
+      undo(view);
+      expect(view.state.doc.toString()).toBe("ab cd ef");
+    });
+
+    it("replaces nothing when the text changes meanwhile, or when the edit fails", async () => {
+      const { handle, view } = setup("abc");
+      let result: string | undefined;
+      await act(async () => {
+        result = await handle.transform(async (t) => {
+          view.dispatch({ changes: { from: 0, insert: "x" } });
+          return t.toUpperCase();
+        });
+      });
+      expect(result).toBe("changed");
+      expect(view.state.doc.toString()).toBe("xabc");
+      await expect(handle.transform(() => Promise.reject(new Error("bad")))).rejects.toThrow("bad");
+      expect(view.state.doc.toString()).toBe("xabc");
+    });
   });
 });

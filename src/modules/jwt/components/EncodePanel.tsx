@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { type RunState, isPending, lastResult } from "../../../shared/hooks/useAutoRun";
 import { Button, Select, TextArea } from "../../../shared/ui";
 import { CodeEditor } from "../../../shared/ui/code/CodeEditor";
-import { CopyButton, IoLayout, Pane, PaneError, SaveToScratchButton } from "../../../shared/ui/IoPanes";
+import { CopyButton, IoLayout, Pane, PaneError, SaveToNotesButton } from "../../../shared/ui/IoPanes";
 import { FieldGrid, FieldRow, StatusBar, StatusText, ToolBody } from "../../../shared/ui/layout";
 import { readClaims, tokenTiming } from "../model/claims";
 import {
@@ -104,7 +104,7 @@ export function EncodePanel(props: {
             label="Signed token"
             title="Signed token"
             busy={pending}
-            actions={token && (<><SaveToScratchButton text={pending ? "" : token} /><CopyButton text={pending ? "" : token} /></>)}
+            actions={token && (<><SaveToNotesButton text={pending ? "" : token} /><CopyButton text={pending ? "" : token} /></>)}
           >
             {state.status === "error" && request ? (
               <PaneError message={state.error.message} />

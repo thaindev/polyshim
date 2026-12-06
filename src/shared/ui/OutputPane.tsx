@@ -3,7 +3,7 @@ import { lastResult, useAutoRun } from "../hooks/useAutoRun";
 import { type JsonRequest, formatJson, looksLikeJson } from "../lib/json";
 import { lazyComponent, useLazyComponent } from "../lib/lazyComponent";
 import { Segmented } from ".";
-import { CopyButton, Pane, PaneError, PaneTextarea, SaveToScratchButton } from "./IoPanes";
+import { CopyButton, Pane, PaneError, PaneTextarea, SaveToNotesButton } from "./IoPanes";
 import type { CodeEditorProps } from "./code/CodeEditor";
 import { JsonTree } from "./tree/JsonTree";
 
@@ -56,7 +56,7 @@ export function OutputPane(props: {
           {prettyText !== null && !props.error && (
             <Segmented label="Output view" options={VIEWS} value={view} onChange={setView} />
           )}
-          <SaveToScratchButton text={props.stale ? "" : shown} />
+          <SaveToNotesButton text={props.stale ? "" : shown} />
           <CopyButton text={props.stale ? "" : shown} />
         </>
       }

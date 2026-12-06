@@ -6,7 +6,7 @@ import { type JsonError, type JsonRequest, formatJson, isJsonError } from "../..
 import type { ToolError } from "../../shared/lib/toolError";
 import { Button, Checkbox, Segmented, Select, TextInput, ToolHeader } from "../../shared/ui";
 import { CodeEditor } from "../../shared/ui/code/CodeEditor";
-import { ClearButton, CopyButton, IoLayout, Pane, SaveToScratchButton } from "../../shared/ui/IoPanes";
+import { ClearButton, CopyButton, IoLayout, Pane, SaveToNotesButton } from "../../shared/ui/IoPanes";
 import { FieldGrid, FieldRow, StatusBar, StatusText, ToolBody } from "../../shared/ui/layout";
 import { JsonTree } from "../../shared/ui/tree/JsonTree";
 import { META } from "./meta";
@@ -77,8 +77,8 @@ export default function JsonView() {
     setReplaced({ previous: form.input, notes });
     update({ input });
   };
-  // Sent from another tool (Scratch): what was here can be put back.
-  useReceive("json", (text) => (form.input.trim() && form.input !== text ? replace(text, ["Opened from Scratch"]) : onInput(text)));
+  // Sent from another tool (Notes): what was here can be put back.
+  useReceive("json", (text) => (form.input.trim() && form.input !== text ? replace(text, ["Opened from Notes"]) : onInput(text)));
   const revert = () => {
     if (!replaced) return;
     update({ input: replaced.previous });
@@ -165,7 +165,7 @@ export default function JsonView() {
                   </Button>
                 )}
                 <Segmented label="Result view" options={VIEWS} value={view} onChange={setView} />
-                <SaveToScratchButton text={output} />
+                <SaveToNotesButton text={output} />
                 {/* One orange button: Format while the result is behind the input, Unescape when the
                     input is JSON inside a string, else Copy. */}
                 <CopyButton text={output} primary={!(large && outdated) && !stringified} />

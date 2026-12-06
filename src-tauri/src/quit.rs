@@ -1,4 +1,4 @@
-//! Quitting waits for the frontend to save what it still holds (Scratch saves a
+//! Quitting waits for the frontend to save what it still holds (Notes saves a
 //! moment after the last key). ⌘Q, the menu's Quit and closing the window all
 //! ask the frontend first (`app:before-quit`); it calls `app_quit` once saved.
 //! If it doesn't answer in time the app quits anyway.
@@ -11,9 +11,14 @@ use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, MenuItemKind};
 use tauri::{AppHandle, Emitter, RunEvent, Runtime, WindowEvent};
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const QUIT_ID: &str = "quit";
 const WAIT: Duration = Duration::from_secs(2);
+
+/// What is kept of the window between launches: all but whether it shows, since it
+/// starts hidden and the frontend shows it once painted (`src/app/revealWindow.ts`).
+pub const WINDOW_STATE: StateFlags = StateFlags::all().difference(StateFlags::VISIBLE);
 
 static ASKED: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
@@ -82,5 +87,7 @@ fn ask<R: Runtime>(app: &AppHandle<R>) {
 
 fn quit<R: Runtime>(app: &AppHandle<R>) {
     READY.store(true, Ordering::SeqCst);
+    // Now, while the window is still there to read; the plugin saves again on exit.
+    let _ = app.save_window_state(WINDOW_STATE);
     app.exit(0);
 }

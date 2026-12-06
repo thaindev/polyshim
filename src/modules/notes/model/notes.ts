@@ -1,4 +1,4 @@
-// Scratch notes: text kept for a while, then dropped unless pinned.
+// notes: text kept for a while, then dropped unless pinned.
 
 import { FETCH_START } from "../../curl/model/fetch";
 import { parseCommand } from "../../curl/model/input";
@@ -12,6 +12,8 @@ export interface Note {
   pinned: boolean;
   /** Set once the user renames the note; until then the title is the first line. */
   title?: string;
+  /** How the note is written and shown (its mode, and a code note's language): picked by the user, guessed once when pasted text starts it. */
+  language: NoteLanguage;
 }
 
 /** Unpinned notes are deleted this long after their last edit. */
@@ -19,21 +21,43 @@ export const KEEP_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 const VERSION = 1;
 
-export function newNote(text: string, now = Date.now()): Note {
-  return { id: crypto.randomUUID(), text, created: now, updated: now, pinned: false };
+export function newNote(text: string, now = Date.now(), language: NoteLanguage = "text"): Note {
+  return { id: crypto.randomUUID(), text, created: now, updated: now, pinned: false, language };
 }
 
 /** Adds `text` as a new note; text already kept is moved to the top instead of kept twice. */
 export function keep(notes: Note[], text: string, now = Date.now()): { notes: Note[]; id: string } {
   const same = notes.find((n) => n.text === text);
   if (same) return { notes: notes.map((n) => (n === same ? { ...n, updated: now } : n)), id: same.id };
-  const note = newNote(text, now);
+  // Pasted or sent from a tool: its mode guessed, once.
+  const note = newNote(text, now, languageOf(text));
   return { notes: [...notes, note], id: note.id };
 }
 
 /** The name given to the note, or else its first line (empty when that line is). */
 export function titleOf(note: Pick<Note, "text" | "title">): string {
   return note.title ?? note.text.split("\n", 1)[0].trim();
+}
+
+/** Markdown's marks at a line's start: a heading's #, a task's - [ ], a list's -, a quote's >. */
+const LINE_MARK = /^(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|>\s*)/;
+/** Markdown's marks around text: **bold**, __bold__, ~~struck~~, `code`. */
+const INLINE_MARK = /(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1|`([^`\n]+)`/g;
+
+/** A Markdown note's line as it reads, without its marks; other notes' lines as written. */
+export function readable(line: string, markdown: boolean): string {
+  if (!markdown) return line;
+  return line.replace(LINE_MARK, "").replace(INLINE_MARK, (_, _mark, inner?: string, code?: string) => inner ?? code ?? "");
+}
+
+/** The title shown for the note: its name as given, or its first line as it reads. */
+export function shownTitle(note: Pick<Note, "text" | "title" | "language">): string {
+  return note.title ?? readable(titleOf(note), note.language === "markdown");
+}
+
+/** The preview shown for the note, as it reads. */
+export function shownPreview(note: Pick<Note, "text" | "title" | "language">): string {
+  return readable(previewOf(note), note.language === "markdown");
 }
 
 /** Longest preview kept: the list cuts it to its width anyway. */
@@ -119,11 +143,13 @@ export function deserialize(text: string): Note[] | null {
     if (!Array.isArray(data.notes)) return null;
     return data.notes.filter(
       (n): n is Note => typeof n?.id === "string" && typeof n.text === "string" && typeof n.updated === "number",
-    ).map(({ title, ...n }) => ({
+    ).map(({ title, language, ...n }) => ({
       ...n,
       created: typeof n.created === "number" ? n.created : n.updated,
       pinned: n.pinned === true,
       ...(typeof title === "string" && { title }),
+      // Notes saved before modes (or with a language no longer offered): guessed once, then kept.
+      language: isNoteLanguage(language) ? language : languageOf(n.text),
     }));
   } catch {
     return null;
@@ -132,17 +158,53 @@ export function deserialize(text: string): Note[] | null {
 
 export type Target = "json" | "url" | "curl";
 
-/** How the note's text is colored in the editor. */
-export type NoteLanguage = "json" | "shell" | "javascript" | "powershell" | "text";
+/**
+ * A note is in one of three modes, picked by the user: plain text, Markdown (shown as a
+ * document), or code in one of a few languages. Kept few on purpose: one is added for a known
+ * need (say what it is for in the changelog), not because the editor could color it.
+ */
+export type NoteMode = "text" | "markdown" | "code";
 
+/** The code languages: what Polyshim's tools read (the JSON tool, cURL from a shell, fetch or PowerShell). */
+export const CODE_LANGUAGES = [
+  { value: "javascript", label: "JS / TS" },
+  { value: "json", label: "JSON" },
+  { value: "shell", label: "Shell" },
+  { value: "powershell", label: "PowerShell" },
+] as const;
+
+export type CodeLanguageId = (typeof CODE_LANGUAGES)[number]["value"];
+export type NoteLanguage = "text" | "markdown" | CodeLanguageId;
+
+export const modeOf = (language: NoteLanguage): NoteMode => (language === "text" || language === "markdown" ? language : "code");
+
+const isCode = (value: unknown): value is CodeLanguageId => CODE_LANGUAGES.some((l) => l.value === value);
+
+function isNoteLanguage(value: unknown): value is NoteLanguage {
+  return value === "text" || value === "markdown" || isCode(value);
+}
+
+/** The language a note switched to `mode` gets: a code note keeps the language its text looks like, or JavaScript. */
+export function languageForMode(mode: NoteMode, text: string): NoteLanguage {
+  if (mode !== "code") return mode;
+  const guess = languageOf(text);
+  return isCode(guess) ? guess : "javascript";
+}
+
+/** The language the text looks like, for text pasted in: what Polyshim's tools read, and Markdown (a written note). */
 export function languageOf(text: string): NoteLanguage {
   const t = text.trim();
   if (JSON_LIKE.test(t)) return "json";
   if (/^curl\s/.test(t)) return "shell";
   if (FETCH_START.test(t)) return "javascript";
   if (POWERSHELL.test(t)) return "powershell";
+  // Looked for near the start only: a note can be megabytes.
+  if (MARKDOWN.test(t.slice(0, 4000))) return "markdown";
   return "text";
 }
+
+/** A heading, a task, a code fence, or **bold** text: what the formatting bar writes. */
+const MARKDOWN = /^#{1,6} \S|^\s*[-*] \[[ xX]\] |^```|\*\*[^*\n]+\*\*/m;
 
 const JSON_LIKE = /^[[{][\s\S]*[\]}]$/;
 
@@ -157,4 +219,19 @@ export function targetOf(text: string): Target | null {
   const command = /^curl\s/.test(t) || FETCH_START.test(t) || POWERSHELL.test(t);
   if (command && parseCommand(t)?.ok) return "curl";
   return null;
+}
+
+const DAY_MS = 86_400_000;
+const SHORT_DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const LONG_DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
+
+/** When a note was last edited, short: "just now", "5m", "2h", "3d", then the date ("Dec 2"; with its year when not this one). Never in the future: `now` may be older than an edit. */
+export function editedAgo(updated: number, now: number): string {
+  const ago = Math.max(0, now - updated);
+  if (ago < 60_000) return "just now";
+  if (ago < 3_600_000) return `${Math.floor(ago / 60_000)}m`;
+  if (ago < DAY_MS) return `${Math.floor(ago / 3_600_000)}h`;
+  if (ago < 7 * DAY_MS) return `${Math.floor(ago / DAY_MS)}d`;
+  const date = new Date(updated);
+  return (date.getFullYear() === new Date(now).getFullYear() ? SHORT_DATE : LONG_DATE).format(date);
 }

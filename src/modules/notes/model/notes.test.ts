@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Note, daysLeft, keep, deserialize, dropExpired, languageOf, lineCount, matchLine, newNote, previewOf, search, serialize, sorted, targetOf, titleOf } from "./notes";
+import { type Note, daysLeft, editedAgo, keep, deserialize, dropExpired, languageOf, languageForMode, lineCount, matchLine, modeOf, newNote, previewOf, readable, search, serialize, shownPreview, shownTitle, sorted, targetOf, titleOf } from "./notes";
 
 const DAY = 24 * 60 * 60 * 1000;
 const note = (patch: Partial<Note>): Note => ({ ...newNote("x", 0), ...patch });
@@ -11,6 +11,28 @@ describe("titleOf", () => {
     expect(titleOf({ text: "\nsecond line" })).toBe("");
     expect(titleOf({ text: "first\nsecond", title: "Gateway config" })).toBe("Gateway config");
     expect(titleOf({ text: "first", title: "" })).toBe("");
+  });
+});
+
+describe("readable", () => {
+  it("takes Markdown's marks away from a Markdown note's line", () => {
+    expect(readable("## Decrypt **key** for `staging`", true)).toBe("Decrypt key for staging");
+    expect(readable("- [x] rotate ~~it~~", true)).toBe("rotate it");
+    expect(readable("> said", true)).toBe("said");
+  });
+
+  it("leaves other notes' lines, and what only looks like marks, as written", () => {
+    expect(readable("# not a heading", false)).toBe("# not a heading");
+    expect(readable("def __init__(self): a ** b", true)).toBe("def init(self): a ** b");
+    expect(readable("#hashtag 2 * 3 * 4", true)).toBe("#hashtag 2 * 3 * 4");
+  });
+
+  it("is what the list shows for a Markdown note", () => {
+    const note = { text: "# Deploy\nrun **the** job", language: "markdown" as const };
+    expect(shownTitle(note)).toBe("Deploy");
+    expect(shownPreview(note)).toBe("run the job");
+    expect(shownTitle({ ...note, title: "# Named" })).toBe("# Named");
+    expect(shownTitle({ text: "# comment\necho", language: "text" })).toBe("# comment");
   });
 });
 
@@ -40,8 +62,32 @@ describe("languageOf", () => {
     ['fetch("https://a.com", {})', "javascript"],
     ['Invoke-WebRequest -Uri "https://a.com"', "powershell"],
     ["hello", "text"],
+    ["# Deploy\nrun the job", "markdown"],
+    ["todo\n- [ ] check the token", "markdown"],
+    ["see **this**", "markdown"],
+    ["```sql\nselect 1\n```", "markdown"],
+    ["#nospace\n- a list", "text"],
   ])("%s", (text, expected) => {
     expect(languageOf(text)).toBe(expected);
+  });
+});
+
+describe("modes", () => {
+  it("are text, Markdown, or code in a language", () => {
+    expect(modeOf("text")).toBe("text");
+    expect(modeOf("markdown")).toBe("markdown");
+    expect(modeOf("json")).toBe("code");
+  });
+
+  it("switching to code keeps the language the text looks like, or JavaScript", () => {
+    expect(languageForMode("code", '{"a": 1}')).toBe("json");
+    expect(languageForMode("code", "# notes")).toBe("javascript");
+    expect(languageForMode("markdown", '{"a": 1}')).toBe("markdown");
+  });
+
+  it("pasted text gets its mode guessed; a new note is plain text", () => {
+    expect(keep([], '{"a": 1}').notes[0].language).toBe("json");
+    expect(newNote("x").language).toBe("text");
   });
 });
 
@@ -97,8 +143,16 @@ describe("file", () => {
     expect(deserialize('{"other":1}')).toBeNull();
   });
 
+  it("keeps a note's language, and guesses one, once, for a note saved without (or with one no longer offered)", () => {
+    const saved = JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5, language: "javascript" }, { id: "b", text: "t", updated: 5, language: "sql" }] });
+    expect(deserialize(saved)).toEqual([
+      { id: "a", text: "t", updated: 5, created: 5, pinned: false, language: "javascript" },
+      { id: "b", text: "t", updated: 5, created: 5, pinned: false, language: "text" },
+    ]);
+  });
+
   it("skips entries that aren't notes", () => {
-    expect(deserialize(JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5 }, { id: 1 }, null] }))).toEqual([{ id: "a", text: "t", updated: 5, created: 5, pinned: false }]);
+    expect(deserialize(JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5 }, { id: 1 }, null] }))).toEqual([{ id: "a", text: "t", updated: 5, created: 5, pinned: false, language: "text" }]);
   });
 });
 
@@ -128,5 +182,18 @@ describe("keep", () => {
     expect(again.notes).toHaveLength(2);
     expect(again.id).toBe(first.id);
     expect(again.notes.find((n) => n.id === first.id)!.updated).toBe(3);
+  });
+});
+
+describe("editedAgo", () => {
+  const now = new Date(2026, 11, 6, 12).getTime();
+  it("is short, and never in the future", () => {
+    expect(editedAgo(now + 27_000, now)).toBe("just now");
+    expect(editedAgo(now - 59_000, now)).toBe("just now");
+    expect(editedAgo(now - 5 * 60_000, now)).toBe("5m");
+    expect(editedAgo(now - 2 * 3_600_000, now)).toBe("2h");
+    expect(editedAgo(now - 3 * 86_400_000, now)).toBe("3d");
+    expect(editedAgo(new Date(2026, 10, 2).getTime(), now)).toBe("Nov 2");
+    expect(editedAgo(new Date(2025, 10, 2).getTime(), now)).toBe("Nov 2, 2025");
   });
 });
