@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Check, Copy, Search } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Search, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes, useState } from "react";
 import styles from "./ui.module.css";
 
@@ -194,10 +194,16 @@ export function CopyIconButton({ label, value }: { label: string; value: string 
   );
 }
 
-export function Banner(props: { tone: "warning" | "error"; children: ReactNode }) {
+/** A message above a tool's content; with `onClose`, an ✕ to dismiss it. */
+export function Banner(props: { tone: "warning" | "error"; children: ReactNode; onClose?: () => void }) {
   return (
     <div role={props.tone === "error" ? "alert" : "note"} className={`${styles.banner} ${styles[props.tone]}`}>
-      {props.children}
+      {props.onClose ? <span className={styles.bannerText}>{props.children}</span> : props.children}
+      {props.onClose && (
+        <button type="button" className={styles.bannerClose} aria-label="Dismiss" title="Dismiss" onClick={props.onClose}>
+          <X size={14} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

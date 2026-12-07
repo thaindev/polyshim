@@ -45,8 +45,10 @@
   font-style: italic;
 }
 
-/* The pane's title slot shrinks with the header. */
+/* The pane's title slot shrinks with the header; the list's button (when hidden) sits before the title. */
 .layout section > div > span:has(> .noteTitle) {
+  display: flex;
+  align-items: center;
   min-width: 0;
 }
 
@@ -204,10 +206,35 @@
   }
 }
 
-/* The list hidden (⌥⌘B): the note takes all the room; ⌘P opens another. */
+/* The list hidden (⌥⌘B): the note takes all the room; its head keeps the way back. */
 .layout.listHidden {
   grid-template-columns: 1fr;
   grid-template-rows: 1fr;
+}
+
+/* Before the note's title while the list is hidden: the list's icon and how many notes. */
+.showList {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-right: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.showList:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 /* What the list was searched for; same look as matches in the note. */
@@ -306,53 +333,8 @@
 }
 
 /* The notes' text settings, opened over the note from the bar. */
-.textSettings,
-.listMenu {
+.textSettings {
   position: relative;
-}
-
-/* The list's "⋯" menu: below its button. */
-.menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
-}
-
-.menuItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px 5px 6px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-
-.menuItem:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.menuItem:disabled {
-  color: var(--muted);
-}
-
-.menuCheck {
-  display: inline-flex;
-  width: 12px;
-  color: var(--accent);
 }
 
 .popover {

@@ -156,5 +156,9 @@ describe("App shell", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // The open tool's footer says the key, and opens the list too.
+    await userEvent.click(screen.getByRole("button", { name: "⌘/ Shortcuts" }));
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 });

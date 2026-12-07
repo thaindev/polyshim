@@ -285,6 +285,185 @@ test("Markdown pasted into a Markdown note comes in formatted; a code block copi
   await expect(tool.getByRole("combobox", { name: "Code block language" })).toHaveValue("bash");
 });
 
+test("a Markdown note keeps tables and images pasted in; a table grows from its tools, Tab goes cell to cell", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  const image = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='120'%20height='40'%3E%3Crect%20width='120'%20height='40'%20fill='%23e8743b'/%3E%3C/svg%3E";
+  const pasted = [
+    "### 1. FE lệch US & Figma",
+    "",
+    "| # | Màn | US | FE hiện tại | Chờ |",
+    "|---|---|---|---|---|",
+    "| 1 | Try Service | Dropdown **Version**, mặc định version active mới nhất | Không có dropdown | BE (NAND-11921) |",
+    "| 2 | Detail | Search khi Enter **hoặc bấm icon** | Chỉ Enter | **FE** (`onSearch`) |",
+    "",
+    `Logo: ![logo](${image})`,
+  ].join("\n");
+  await doc.evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, pasted);
+  await expect(doc.locator("h3")).toHaveText("1. FE lệch US & Figma");
+  await expect(doc.locator("th")).toHaveText(["#", "Màn", "US", "FE hiện tại", "Chờ"]);
+  await expect(doc.locator("tr")).toHaveCount(3);
+  await expect(doc.locator("td code")).toHaveText("onSearch");
+  await expect(doc.getByRole("img", { name: "logo" })).toBeVisible();
+  expect(await doc.getByRole("img", { name: "logo" }).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(120);
+
+  // Text selected in one cell copies as it reads, not as a table of one cell.
+  await doc.locator("td").nth(2).click();
+  const copied = await doc.evaluate((el) => {
+    // The cell's text selected, as a drag across it selects it.
+    const { editor } = el as HTMLElement & { editor: { state: { selection: { $from: { start(): number; end(): number } } }; commands: { setTextSelection(r: { from: number; to: number }): void } } };
+    const { $from } = editor.state.selection;
+    editor.commands.setTextSelection({ from: $from.start(), to: $from.end() });
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData("text/plain");
+  });
+  expect(copied).toBe("Dropdown Version, mặc định version active mới nhất");
+
+  // Two cells dragged across: both tinted, their text still shown.
+  const from = (await doc.locator("td").nth(6).boundingBox())!;
+  const to = (await doc.locator("td").nth(7).boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + 10, { steps: 5 });
+  await page.mouse.up();
+  await expect(doc.locator("td.selectedCell")).toHaveCount(2);
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(300);
+    const cell = doc.locator("td.selectedCell").first();
+    expect(await cell.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await page.screenshot({ path: `test-results/notes-cells-${theme.toLowerCase()}.png`, clip: { x: 540, y: 140, width: 560, height: 260 } });
+  }
+
+  // Tab goes to the next cell, and past the last adds a row. In a table, the Table button opens its menu.
+  const tableButton = tool.getByRole("button", { name: "Table", exact: true });
+  const tableMenu = tool.getByRole("group", { name: "Table" });
+  await doc.locator("td").last().click();
+  await expect(tableButton).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  await expect(doc.locator("tr")).toHaveCount(4);
+  await page.keyboard.type("3");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("List");
+  const box = await doc.boundingBox();
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await tableButton.click();
+    await expect(tableMenu).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/notes-table-menu-${theme.toLowerCase()}.png` });
+    // A click elsewhere closes it.
+    await doc.locator("h3").click();
+    await expect(tableMenu).toHaveCount(0);
+    await doc.locator("td").last().click();
+  }
+  await tableButton.click();
+  await tableMenu.getByRole("button", { name: "Add column after" }).click();
+  // The toolbar kept its size: the note didn't move.
+  expect(await doc.boundingBox()).toEqual(box);
+  await expect(doc.locator("th")).toHaveCount(6);
+  // Into the new column, then out with it.
+  await page.keyboard.press("Tab");
+  await tableButton.click();
+  await tableMenu.getByRole("button", { name: "Delete column" }).click();
+  await expect(doc.locator("th")).toHaveCount(5);
+
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await expect(page.getByRole("radio", { name: theme })).toHaveAttribute("aria-checked", "true");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `test-results/notes-table-${theme.toLowerCase()}.png` });
+  }
+
+  // Saved as Markdown, as it came: Text mode shows it as written.
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Text" }).click();
+  await expect(tool.getByLabel("Note text").locator(".cm-line")).toHaveText([
+    "### 1. FE lệch US & Figma",
+    "",
+    "| # | Màn | US | FE hiện tại | Chờ |",
+    "| --- | --- | --- | --- | --- |",
+    "| 1 | Try Service | Dropdown **Version**, mặc định version active mới nhất | Không có dropdown | BE (NAND-11921) |",
+    "| 2 | Detail | Search khi Enter **hoặc bấm icon** | Chỉ Enter | **FE** (`onSearch`) |",
+    "| 3 | List | | | |",
+    "",
+    `Logo: ![logo](${image})`,
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("the Link button links the selection, and a horizontal rule goes in from the toolbar", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  await page.keyboard.type("read the docs");
+  await page.keyboard.press("Shift+Alt+ArrowLeft");
+  await tool.getByRole("button", { name: "Link" }).click();
+  const address = tool.getByRole("textbox", { name: "Link address" });
+  await expect(address).toBeFocused();
+  await address.fill("https://example.com/docs");
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/notes-link-${theme.toLowerCase()}.png`, clip: { x: 540, y: 60, width: 560, height: 200 } });
+  }
+  await address.press("Enter");
+  await expect(doc.locator("a")).toHaveText("docs");
+  await expect(doc.locator("a")).toHaveAttribute("href", "https://example.com/docs");
+  await expect(doc).toBeFocused();
+  await page.keyboard.press("Meta+ArrowRight");
+  await tool.getByRole("button", { name: "Horizontal rule" }).click();
+  await expect(doc.locator("hr")).toHaveCount(1);
+  await expect(tool.getByRole("status")).toContainText("Saved");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Text" }).click();
+  await expect(tool.getByLabel("Note text").locator(".cm-line").first()).toHaveText("read the [docs](https://example.com/docs)");
+  await expect(tool.getByLabel("Note text")).toContainText("---");
+
+  // ⇧⌘P in a Markdown note says why nothing opened, until dismissed.
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  await tool.getByLabel("Note text").click();
+  await page.keyboard.press("Shift+Meta+p");
+  const hint = tool.getByRole("note").filter({ hasText: "Commands (⇧⌘P)" });
+  await expect(hint).toBeVisible();
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/notes-hint-${theme.toLowerCase()}.png`, clip: { x: 220, y: 50, width: 880, height: 120 } });
+  }
+  await hint.getByRole("button", { name: "Dismiss" }).click();
+  await expect(hint).toHaveCount(0);
+
+  // Set to go 7 days after its last edit, from its own button; the list says how long it has.
+  const expires = tool.getByRole("button", { name: "Delete after 7 days" });
+  await expires.click();
+  await expect(expires).toHaveAttribute("aria-pressed", "true");
+  await expect(tool.getByRole("list", { name: "Saved notes" })).toContainText("7d left");
+  await expect(tool.getByRole("button", { name: "More" })).toHaveCount(0);
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/notes-expires-${theme.toLowerCase()}.png`, clip: { x: 220, y: 60, width: 880, height: 140 } });
+  }
+});
+
 test("Tab indents in a Markdown note's code block, ⇧Tab outdents, and the cursor stays in the note", async ({ page }) => {
   await page.addInitScript({ path: "e2e/tauri-mock.js" });
   await page.goto("/");
@@ -309,7 +488,7 @@ test("Tab indents in a Markdown note's code block, ⇧Tab outdents, and the curs
   await expect(doc.locator("pre")).toHaveText('{\n  "a": 1\n}');
 });
 
-test("⌘F finds in a Markdown note, and copying from it gives Markdown", async ({ page }) => {
+test("⌘F finds in a Markdown note; copying gives its text, and Raw shows it as Markdown", async ({ page }) => {
   await page.addInitScript({ path: "e2e/tauri-mock.js" });
   await page.goto("/");
   await page.getByRole("button", { name: "Notes", exact: true }).click();
@@ -348,7 +527,21 @@ test("⌘F finds in a Markdown note, and copying from it gives Markdown", async 
     el.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
     return clipboardData.getData("text/plain");
   });
-  expect(copied).toBe("## Deploy\n\n- run **the job**\n- deploy again");
+  expect(copied).toBe("Deploy\nrun the job\ndeploy again");
+
+  // Raw: the note as written, to copy as Markdown; remembered, and back to Preview.
+  await tool.getByRole("radiogroup", { name: "Markdown view" }).getByRole("radio", { name: "Raw" }).click();
+  await expect(tool.getByLabel("Note text").locator(".cm-line")).toHaveText(["## Deploy", "", "- run **the job**", "- deploy again"]);
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/notes-raw-${theme.toLowerCase()}.png` });
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  await expect(tool.getByRole("radio", { name: "Raw" })).toHaveAttribute("aria-checked", "true");
+  await tool.getByRole("radio", { name: "Preview" }).click();
+  await expect(tool.getByLabel("Note text").locator("h2")).toHaveText("Deploy");
 });
 
 test("switching a note to Markdown says first when editing would write it differently, and goes back", async ({ page }) => {
@@ -392,9 +585,17 @@ test("the sidebar collapses to icons and the list hides, leaving the note the ro
 
   await page.getByRole("button", { name: "Collapse the sidebar" }).click();
   await tool.getByRole("heading", { level: 1 }).click();
+  // The list's own button hides it; the note's head keeps the count, to show it again.
+  await tool.getByRole("region", { name: "Notes", exact: true }).getByRole("button", { name: "Hide the notes list" }).click();
+  await expect(tool.getByRole("list", { name: "Saved notes" })).toBeHidden();
+  const show = tool.getByRole("region", { name: "Note", exact: true }).getByRole("button", { name: "Show the notes list" });
+  await expect(show).toHaveText("2");
+  expect(await noteWidth()).toBeGreaterThan(before + 400);
+  await show.click();
+  await expect(tool.getByRole("list", { name: "Saved notes" })).toBeVisible();
+  await tool.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("Alt+Meta+b");
   await expect(tool.getByRole("list", { name: "Saved notes" })).toBeHidden();
-  expect(await noteWidth()).toBeGreaterThan(before + 400);
   // The title starts after the macOS window buttons (~92px from the left).
   const title = (await tool.getByRole("heading", { level: 1 }).boundingBox())!;
   expect(title.x).toBeGreaterThan(92);

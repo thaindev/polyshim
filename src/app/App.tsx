@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MODULES, isAvailable } from "../modules/registry";
 import { onSendToTool } from "../shared/lib/handoff";
+import { ShowShortcuts } from "../shared/ui/showShortcuts";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { Sidebar } from "./Sidebar";
 import { ToolSlot } from "./ToolSlot";
@@ -34,6 +35,7 @@ export function App() {
   const [openedIds, setOpenedIds] = useState(() => (activeId ? [activeId] : []));
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const showShortcutsList = useCallback(() => setShowShortcuts(true), []);
   const toggleSidebar = () =>
     setCollapsed((was) => {
       try {
@@ -84,9 +86,11 @@ export function App() {
     <div className={styles.app}>
       <Sidebar activeId={activeId} onSelect={select} onShowShortcuts={() => setShowShortcuts(true)} collapsed={collapsed} onToggle={toggleSidebar} />
       <main className={[styles.main, collapsed && styles.besideRail].filter(Boolean).join(" ")}>
-        {opened.map((m) => (
-          <ToolSlot key={m.id} module={m} active={m.id === activeId} />
-        ))}
+        <ShowShortcuts.Provider value={showShortcutsList}>
+          {opened.map((m) => (
+            <ToolSlot key={m.id} module={m} active={m.id === activeId} />
+          ))}
+        </ShowShortcuts.Provider>
         {opened.length === 0 && <p className={styles.empty}>Select a tool</p>}
       </main>
       {showShortcuts && <ShortcutsDialog activeToolId={activeId} onClose={() => setShowShortcuts(false)} />}

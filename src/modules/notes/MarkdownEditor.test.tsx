@@ -78,17 +78,17 @@ describe("MarkdownEditor", () => {
     await waitFor(() => expect(screen.getByLabelText("Note text").querySelectorAll(".find-match")).toHaveLength(2));
   });
 
-  it("copies Markdown, and the code alone from inside a code block", async () => {
+  it("copies the text without Markdown's marks, and the code alone from inside a code block", async () => {
     const { doc } = open();
     await waitFor(() => expect(doc().querySelector("h1")).toBeInTheDocument());
     const editor = (doc() as HTMLElement & { editor: Editor }).editor;
     const copied = (from: number, to: number) => {
       const { state } = editor.view;
-      const slice = state.doc.slice(from, to);
+      const slice = state.doc.slice(from, to, true);
       return editor.view.someProp("clipboardTextSerializer", (f) => f(slice, editor.view));
     };
     const { doc: pm } = editor.state;
-    expect(copied(0, pm.content.size)).toBe(NOTE);
+    expect(copied(0, pm.content.size)).toBe('Deploy\nrun the job\nrotate it\n{"a": 1}');
     // Inside the code block (its text starts one after the block).
     let codeAt = 0;
     pm.descendants((n, pos) => {
@@ -111,9 +111,150 @@ describe("MarkdownEditor", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("writes &, < and > as they are, but where Markdown would read them as HTML or an entity", async () => {
+    const md = "## A & B: 1 < 2 > 0\n\nAT&T, `a &amp; b`, &amp;lt; and &lt;b&gt;\n\n| x & y |\n| --- |\n| <tag> |";
+    const { doc } = open(md);
+    await waitFor(() => expect(doc().querySelector("table")).toBeInTheDocument());
+    expect(doc().querySelector("h2")).toHaveTextContent("A & B: 1 < 2 > 0");
+    // "&amp;lt;" is the text "&lt;"; "&lt;b&gt;" the text "<b>".
+    expect(doc().querySelector("p")).toHaveTextContent("AT&T, a &amp; b, &lt; and <b>");
+    const written = (doc() as HTMLElement & { editor: Editor }).editor.getMarkdown();
+    expect(written).toContain("## A & B: 1 < 2 > 0");
+    expect(written).toContain("AT&T, `a &amp; b`, &amp;lt; and &lt;b>");
+    expect(written).toContain("| x & y |\n| --- |\n| &lt;tag> |");
+  });
+
   it("says nothing for a note Markdown writes as it is", async () => {
     const { doc } = open();
     await waitFor(() => expect(doc().querySelector("h1")).toBeInTheDocument());
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  const TABLE = "| # | Screen | Waits on |\n| --- | --- | :---: |\n| 1 | Try Service | **BE** |\n| 2 | Detail | `FE` |";
+
+  it("shows a table, and writes it back as the same Markdown", async () => {
+    const { doc } = open(`Intro\n\n${TABLE}\n\nAfter`);
+    await waitFor(() => expect(doc().querySelector("table")).toBeInTheDocument());
+    expect([...doc().querySelectorAll("th")].map((c) => c.textContent)).toEqual(["#", "Screen", "Waits on"]);
+    expect(doc().querySelectorAll("tr")).toHaveLength(3);
+    expect(doc().querySelector("td strong")).toHaveTextContent("BE");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    expect(editor.getMarkdown()).toContain("| 1 | Try Service | **BE** |");
+    expect(editor.getMarkdown()).toBe(`Intro\n\n${TABLE}\n\nAfter`);
+  });
+
+  it("copies a table's text: one cell's as it reads, across cells split by tabs and lines", async () => {
+    const { doc } = open(TABLE);
+    await waitFor(() => expect(doc().querySelector("table")).toBeInTheDocument());
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    // As copying slices a selection: with the nodes it is in.
+    const copied = (from: number, to: number) => {
+      const slice = editor.state.doc.slice(from, to, true);
+      return editor.view.someProp("clipboardTextSerializer", (f) => f(slice, editor.view));
+    };
+    const at = (text: string) => {
+      let pos = -1;
+      editor.state.doc.descendants((n, p) => {
+        if (pos < 0 && n.isText && n.text?.includes(text)) pos = p + n.text.indexOf(text);
+      });
+      return pos;
+    };
+    const from = at("Try Service");
+    expect(copied(from, from + "Try Service".length)).toBe("Try Service");
+    expect(copied(at("BE"), at("BE") + 2)).toBe("BE");
+    // From one cell into the next row's: the cells between, as a spreadsheet takes them.
+    expect(copied(from, at("Detail") + 6)).toBe("Try Service\tBE\n2\tDetail");
+    expect(copied(0, editor.state.doc.content.size)).toBe("#\tScreen\tWaits on\n1\tTry Service\tBE\n2\tDetail\tFE");
+  });
+
+  it("keeps a table pasted in as Markdown", async () => {
+    const { doc, onChange } = open("x");
+    await waitFor(() => expect(doc()).toHaveTextContent("x"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    });
+    const data = { getData: (type: string) => (type === "text/plain" ? `## Review\n\n${TABLE}` : "") };
+    fireEvent.paste(doc(), { clipboardData: data });
+    await waitFor(() => expect(doc().querySelector("table")).toBeInTheDocument());
+    expect(onChange.mock.lastCall?.[0]).toContain("| 2 | Detail | `FE` |");
+  });
+
+  it("inserts a table from the toolbar, and adds and deletes rows and columns in it", async () => {
+    const { doc, onChange } = open("");
+    await waitFor(() => expect(doc()).toBeInTheDocument());
+    const table = () => screen.getByRole("button", { name: "Table" });
+    fireEvent.click(table());
+    await waitFor(() => expect(doc().querySelectorAll("tr")).toHaveLength(3));
+    expect(doc().querySelectorAll("th")).toHaveLength(3);
+    // In a table, the button opens its menu (and inserts no other table); an item closes it.
+    const menu = (item: string) => {
+      fireEvent.click(table());
+      fireEvent.click(screen.getByRole("button", { name: item }));
+      expect(screen.queryByRole("group", { name: "Table" })).not.toBeInTheDocument();
+    };
+    menu("Add row below");
+    expect(doc().querySelectorAll("tr")).toHaveLength(4);
+    expect(doc().querySelectorAll("table")).toHaveLength(1);
+    menu("Add column after");
+    expect(doc().querySelectorAll("th")).toHaveLength(4);
+    menu("Delete column");
+    expect(doc().querySelectorAll("th")).toHaveLength(3);
+    menu("Delete row");
+    expect(doc().querySelectorAll("tr")).toHaveLength(3);
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toMatch(/^\|.*\|\n\| -/));
+    // Esc closes the menu.
+    fireEvent.click(table());
+    expect(screen.getByRole("group", { name: "Table" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Table" })).not.toBeInTheDocument();
+    menu("Delete table");
+    expect(doc().querySelector("table")).not.toBeInTheDocument();
+    expect(table()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows an image, and writes it back as Markdown", async () => {
+    const md = "See ![diagram](https://example.com/a.png) here";
+    const { doc } = open(md);
+    await waitFor(() => expect(doc().querySelector("img")).toHaveAttribute("src", "https://example.com/a.png"));
+    expect(doc().querySelector("img")).toHaveAttribute("alt", "diagram");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect((doc() as HTMLElement & { editor: Editor }).editor.getMarkdown()).toBe(md);
+  });
+
+  it("puts a horizontal rule in from the toolbar", async () => {
+    const { doc, onChange } = open("above");
+    await waitFor(() => expect(doc()).toHaveTextContent("above"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Horizontal rule" }));
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toMatch(/^above\n\n---/));
+  });
+
+  it("links the selected text from the Link button, edits the link, and removes it", async () => {
+    const { doc, onChange } = open("read the docs");
+    await waitFor(() => expect(doc()).toHaveTextContent("read the docs"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      editor.commands.setTextSelection({ from: 10, to: 14 });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    const url = await screen.findByRole("textbox", { name: "Link address" });
+    fireEvent.change(url, { target: { value: "https://example.com" } });
+    fireEvent.keyDown(url, { key: "Enter" });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("read the [docs](https://example.com)"));
+    expect(screen.queryByRole("textbox", { name: "Link address" })).not.toBeInTheDocument();
+    // Inside the link, the button opens it with its address, to change or remove.
+    act(() => {
+      editor.commands.setTextSelection(12);
+    });
+    expect(screen.getByRole("button", { name: "Link" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    expect(await screen.findByRole("textbox", { name: "Link address" })).toHaveValue("https://example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("read the docs"));
   });
 });

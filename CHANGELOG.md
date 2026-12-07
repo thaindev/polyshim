@@ -6,6 +6,24 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+### Added
+
+- Every tool's footer ends with **⌘/ Shortcuts**: the key to the list of shortcuts, which a click on it opens too.
+- **Notes**: a Markdown note keeps tables and images: pasted in (as Markdown, e.g. from a review written elsewhere) or opened, they show as a table and a picture, and are saved as Markdown, as they came. The toolbar's **Table** button puts in a 3 × 3 table; inside one, it opens a menu to add or delete rows and columns, or delete the table; Tab goes cell to cell, and past the last cell adds a row. Images are shown from `https` addresses.
+- **Notes**: a Markdown note shows as a document (**Preview**) or as written (**Raw**), switched in the bar under it and remembered for every Markdown note. Raw is edited as text, like a Text note.
+- **Notes**: the button to hide the notes list (⌥⌘B) is now at the top of the list, not in the tool's header. With the list hidden, the note's head starts with the list's icon and how many notes there are: a click shows the list again.
+- **Notes**: the hint above a note (why ⇧⌘P opened nothing, an empty clipboard) has an ✕ to close it.
+- **Notes**: a Markdown note's toolbar has **Link** (the address for the selected text; inside a link, to change or remove it) and **Horizontal rule**.
+
+### Fixed
+
+- **Notes**: a Markdown note saved `&`, `<` and `>` as `&amp;`, `&lt;`, `&gt;` (a title "A & B" read "A &amp; B" in the list and in Text mode). They are now written as they are, but where Markdown would read them otherwise (`&lt;b>`, `&amp;lt;`). Notes saved before read right in the list, and are written right at their next edit.
+
+### Changed
+
+- **Notes**: deleting a note 7 days after its last edit is now set on each note (the ⏱ button above it; the list says how many days it has left), not for every unpinned note at once. If the old switch was on, the notes it covered keep going as before. The ⋯ menu above the list is gone, with **Clear unpinned** in it.
+- **Notes**: copying from a Markdown note's Preview gives its text as it reads, without Markdown's marks (a table's cells split by tabs, so a spreadsheet takes them as cells). Copy it from Raw, or with the note's Copy button, for Markdown.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

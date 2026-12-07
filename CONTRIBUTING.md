@@ -13,7 +13,7 @@ pnpm tauri dev          # run the app with hot reload
 
 | Command | What it does |
 | --- | --- |
-| `pnpm tauri dev` | Run the app in dev mode |
+| `pnpm tauri dev` | Run the app in dev mode. A debug build runs as `app.polyshim.dev`, so its notes and window state (`~/Library/Application Support/app.polyshim.dev`) are apart from the installed app's (`app.polyshim`) |
 | `pnpm tauri build` | `.app` + `.dmg` for this Mac's chip → `src-tauri/target/release/bundle` |
 | `pnpm build:mac` | Universal build (Apple Silicon + Intel) → `src-tauri/target/universal-apple-darwin/release/bundle`. First: `rustup target add x86_64-apple-darwin aarch64-apple-darwin` |
 | `pnpm test` / `pnpm test:rust` | Frontend (Vitest) / Rust unit tests |

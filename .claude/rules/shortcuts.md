@@ -9,6 +9,7 @@ paths:
 # Keyboard shortcuts
 
 - The app's own shortcuts are listed in `src/app/shortcuts.ts`, shown with ⌘/ (`src/app/ShortcutsDialog.tsx`). **Adding or changing one means updating that file.**
+- Every tool's `StatusBar` ends with "⌘/ Shortcuts" (opens the list, through the `ShowShortcuts` context App gives, in `shared/ui/showShortcuts.ts`). The user chose that one key only (2026-12): no other keys go in the footer.
 - Kept short on purpose (the user asked for only what's needed): keys every editor or list has (CodeMirror's and TipTap's defaults: moving lines, several cursors, folding, headings and lists in Markdown; arrows in a tree, tabs or a split bar; ⌘Q) work but aren't listed. Markdown's formatting keys show in the toolbar's tooltips. Before adding a shortcut, ask whether a button already does it.
 - `TOOL_SHORTCUTS[toolId]`:
   - `items`: the tool's own shortcuts.

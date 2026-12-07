@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { toneClass } from ".";
 import styles from "./layout.module.css";
+import { ShowShortcuts } from "./showShortcuts";
 import ui from "./ui.module.css";
 
 /** Scrollable area below the tool header. */
@@ -22,11 +23,17 @@ export function FieldRow({ label, children }: { label: string; children: ReactNo
   );
 }
 
-/** Footer status line; `role="status"` so screen readers announce results. */
+/** Footer status line; `role="status"` so screen readers announce results. Ends with ⌘/, the key to the shortcuts. */
 export function StatusBar({ children }: { children: ReactNode }) {
+  const showShortcuts = useContext(ShowShortcuts);
   return (
     <footer className={styles.statusbar} role="status">
       {children}
+      {showShortcuts && (
+        <button type="button" className={styles.shortcutsHint} title="Keyboard shortcuts (⌘/)" onClick={showShortcuts}>
+          <kbd>⌘/</kbd> Shortcuts
+        </button>
+      )}
     </footer>
   );
 }

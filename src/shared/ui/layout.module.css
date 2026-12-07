@@ -41,6 +41,31 @@
   color: var(--muted);
 }
 
+/* At the footer's end, quiet: a key to know, not an action. */
+.shortcutsHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.shortcutsHint:hover {
+  color: var(--text);
+}
+
+.shortcutsHint kbd {
+  padding: 0 4px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
 .statusbar > * {
   min-width: 0;
   max-width: 100%;

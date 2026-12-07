@@ -19,6 +19,20 @@ describe("readable", () => {
     expect(readable("## Decrypt **key** for `staging`", true)).toBe("Decrypt key for staging");
     expect(readable("- [x] rotate ~~it~~", true)).toBe("rotate it");
     expect(readable("> said", true)).toBe("said");
+    expect(readable("see [the docs](https://x.dev) and ![logo](https://x.dev/a.png)", true)).toBe("see the docs and logo");
+  });
+
+  it("reads &amp;, &lt; and &gt; (in notes saved before) as the characters", () => {
+    expect(readable("REQ006 My Subscriptions &amp; Try Service", true)).toBe("REQ006 My Subscriptions & Try Service");
+    expect(readable("&lt;b&gt; and &amp;lt;", true)).toBe("<b> and &lt;");
+    expect(readable("A &amp; B", false)).toBe("A &amp; B");
+  });
+
+  it("reads a table's row as its cells, and its rule line as nothing", () => {
+    expect(readable("| # | Màn | **US** |", true)).toBe("# · Màn · US");
+    expect(readable("| a \\| b | c |", true)).toBe("a | b · c");
+    expect(readable("| --- | :---: |", true)).toBe("");
+    expect(readable("| # | Màn |", false)).toBe("| # | Màn |");
   });
 
   it("leaves other notes' lines, and what only looks like marks, as written", () => {
@@ -99,11 +113,11 @@ describe("lineCount", () => {
 });
 
 describe("expiry", () => {
-  it("drops unpinned notes not edited for 7 days, keeps pinned ones", () => {
+  it("drops the notes set to expire and not edited for 7 days, keeps the others", () => {
     const now = 30 * DAY;
-    const notes = [note({ id: "old", updated: now - 7 * DAY }), note({ id: "recent", updated: now - 6 * DAY }), note({ id: "pinned", updated: 0, pinned: true })];
+    const notes = [note({ id: "old", updated: now - 7 * DAY, expires: true }), note({ id: "recent", updated: now - 6 * DAY, expires: true }), note({ id: "kept", updated: 0 })];
     const kept = dropExpired(notes, now);
-    expect(kept.notes.map((n) => n.id)).toEqual(["recent", "pinned"]);
+    expect(kept.notes.map((n) => n.id)).toEqual(["recent", "kept"]);
     expect(kept.dropped).toBe(1);
   });
 
@@ -133,8 +147,10 @@ describe("list", () => {
 
 describe("file", () => {
   it("reads back what it saves; nothing before the first save", () => {
-    const notes = [note({ id: "a", text: "x\ny", pinned: true }), note({ id: "b", title: "Named" })];
+    const notes = [note({ id: "a", text: "x\ny", pinned: true }), note({ id: "b", title: "Named", expires: true })];
     expect(deserialize(serialize(notes))).toEqual(notes);
+    // Only a true one is kept.
+    expect(deserialize(JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5, expires: "yes" }] }))![0]).not.toHaveProperty("expires");
     expect(deserialize("")).toEqual([]);
   });
 

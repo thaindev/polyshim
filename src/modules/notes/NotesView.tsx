@@ -7,6 +7,7 @@ import {
   PanelLeftOpen,
   Pin,
   Plus,
+  Timer,
   Trash2,
 } from "lucide-react";
 import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
@@ -24,7 +25,6 @@ import { CommandPalette } from "./CommandPalette";
 import { DEFAULT_TEXT_STYLE, loadTextStyle, saveTextStyle, type TextStyle, typographyFor, withSize } from "./model/textStyle";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import { QuickOpen } from "./QuickOpen";
-import { ListMenu } from "./ListMenu";
 import { TextSettings } from "./TextSettings";
 import { META } from "./meta";
 import type { NoteCommand } from "./model/commands";
@@ -68,8 +68,10 @@ const COMMANDS_HINT: Record<Exclude<NoteMode, "code">, string> = {
 const WRAP_KEY = "polyshim:notes:wrap";
 /** Whether the list of notes shows beside the note. */
 const LIST_KEY = "polyshim:notes:list";
-/** Whether unpinned notes are deleted `KEEP_DAYS` after their last edit ("on"); off unless turned on. */
-const EXPIRE_KEY = "polyshim:notes:expire";
+/** Whether Markdown notes show as raw Markdown ("on") rather than as a document; off unless turned on. */
+const RAW_KEY = "polyshim:notes:raw";
+/** The old switch deleting every unpinned note `KEEP_DAYS` after its last edit ("on"): read once, into each note's own `expires`, then removed. */
+const OLD_EXPIRE_KEY = "polyshim:notes:expire";
 
 /** A switch remembered between launches: `fallback` until saved. */
 function loadSwitch(key: string, fallback = true): boolean {
@@ -78,6 +80,14 @@ function loadSwitch(key: string, fallback = true): boolean {
     return saved === null ? fallback : saved !== "off";
   } catch {
     return fallback;
+  }
+}
+
+function forgetSwitch(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing to forget then.
   }
 }
 
@@ -99,6 +109,12 @@ const MODES = [
   { value: "code", label: "Code" },
 ] as const satisfies readonly { value: NoteMode; label: string }[];
 
+/** A Markdown note as a document (copying gives its text), or as written (copying gives Markdown). */
+const MARKDOWN_VIEWS = [
+  { value: "preview", label: "Preview" },
+  { value: "raw", label: "Raw" },
+] as const;
+
 /** Saved this long after the last change, so typing doesn't write on every key. */
 const SAVE_DELAY_MS = 300;
 
@@ -119,7 +135,7 @@ export default function NotesView() {
   const [wrap, setWrap] = useState(() => loadSwitch(WRAP_KEY));
   const [listShown, setListShown] = useState(() => loadSwitch(LIST_KEY));
   const [quickOpen, setQuickOpen] = useState(false);
-  const [expire, setExpire] = useState(() => loadSwitch(EXPIRE_KEY, false));
+  const [raw, setRaw] = useState(() => loadSwitch(RAW_KEY, false));
   const [textStyle, setTextStyle] = useState(loadTextStyle);
   const changeTextStyle = (style: TextStyle) => {
     setTextStyle(style);
@@ -160,7 +176,6 @@ export default function NotesView() {
 
   /** Puts the cursor in the note, once the editor for it is on screen. */
   const focusEditor = () => requestAnimationFrame(() => layout.current?.querySelector<HTMLElement>('[aria-label="Note text"]')?.focus());
-  const unpinned = notes.filter((n) => !n.pinned).length;
 
   useEffect(() => {
     // Only the last load counts (effects run twice in development).
@@ -173,13 +188,16 @@ export default function NotesView() {
       const saved = deserialize(await loadNotesFile());
       if (!current) return;
       if (saved) {
-        // Read here, not from state: this runs once, at mount.
-        const kept = loadSwitch(EXPIRE_KEY, false) ? dropExpired(saved) : { notes: saved, dropped: 0 };
+        // The old switch on: every unpinned note was to go; each now says so itself.
+        const migrated = loadSwitch(OLD_EXPIRE_KEY, false);
+        const base = migrated ? saved.map((n) => (n.pinned || n.expires ? n : { ...n, expires: true as const })) : saved;
+        forgetSwitch(OLD_EXPIRE_KEY);
+        const kept = dropExpired(base);
         const received = takeIncoming(kept.notes);
         setExpired(kept.dropped);
         setLoad({ state: "ready" });
         // Expired notes are gone from the file too; received ones are new to it.
-        if (kept.dropped || received) dirty.current = true;
+        if (migrated || kept.dropped || received) dirty.current = true;
         return;
       }
       // Kept aside rather than saved over, so a new file can start.
@@ -420,6 +438,11 @@ export default function NotesView() {
     target.focus();
   };
 
+  const setMarkdownView = (view: "preview" | "raw") => {
+    setRaw(view === "raw");
+    saveSwitch(RAW_KEY, view === "raw");
+  };
+
   const toggleWrap = () => {
     setWrap(!wrap);
     saveSwitch(WRAP_KEY, !wrap);
@@ -463,11 +486,6 @@ export default function NotesView() {
   };
 
 
-  const toggleExpire = () => {
-    setExpire(!expire);
-    saveSwitch(EXPIRE_KEY, !expire);
-  };
-
   /** A name emptied goes back to the first line, once left. */
   const onTitleBlur = () => {
     if (selected?.title !== undefined && !selected.title.trim()) {
@@ -477,6 +495,16 @@ export default function NotesView() {
   };
 
   const togglePin = (note: Note) => change(notes.map((n) => (n.id === note.id ? { ...n, pinned: !n.pinned } : n)));
+
+  /** Deleted `KEEP_DAYS` after its last edit, or kept: not an edit (`updated` stays). */
+  const toggleExpires = (note: Note) =>
+    change((all) =>
+      all.map((n) => {
+        if (n.id !== note.id) return n;
+        const { expires, ...rest } = n;
+        return expires ? rest : { ...rest, expires: true as const };
+      }),
+    );
 
   /** Deletes the note and opens the one after it in the list (or before); that one's id. */
   const remove = (note: Note) => {
@@ -490,13 +518,6 @@ export default function NotesView() {
     setUndo({ notes, message: "Note deleted" });
     if (note.id === selectedId) setSelectedId(next);
     return next;
-  };
-
-  const removeUnpinned = () => {
-    const kept = notes.filter((n) => n.pinned);
-    change(kept, true);
-    setUndo({ notes, message: `Deleted ${notes.length - kept.length} unpinned note${notes.length - kept.length === 1 ? "" : "s"}` });
-    if (selected && !selected.pinned) setSelectedId(sorted(kept)[0]?.id ?? null);
   };
 
   const restore = () => {
@@ -556,16 +577,6 @@ export default function NotesView() {
         description={META.description}
         actions={
           <>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label="Show the notes list"
-              aria-pressed={listShown}
-              title={listShown ? "Hide the notes list: ⌘P still opens a note (⌥⌘B)" : "Show the notes list (⌥⌘B)"}
-              onClick={toggleList}
-            >
-              {listShown ? <PanelLeftClose size={14} aria-hidden /> : <PanelLeftOpen size={14} aria-hidden />}
-            </button>
             <Button onClick={pasteNew} title="Keep what's on the clipboard as a note (⇧⌘V)">
               <ClipboardPaste size={12} aria-hidden /> Paste as note
             </Button>
@@ -580,7 +591,11 @@ export default function NotesView() {
           <Banner tone="error">{load.message} Notes you write now are kept only until the app closes, so the file isn't overwritten.</Banner>
         )}
         {load.state === "ready" && load.notice && <Banner tone="warning">{load.notice}</Banner>}
-        {hint && <Banner tone="warning">{hint}</Banner>}
+        {hint && (
+          <Banner tone="warning" onClose={() => setHint(null)}>
+            {hint}
+          </Banner>
+        )}
         {commandError && <Banner tone="error">{commandError}</Banner>}
         <div className={styles.area}>
         <div
@@ -596,7 +611,13 @@ export default function NotesView() {
           <Pane
             label="Notes"
             title={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
-            actions={<ListMenu keepDays={KEEP_DAYS} expire={expire} onExpire={toggleExpire} unpinned={unpinned} onClearUnpinned={removeUnpinned} />}
+            actions={
+              <>
+                <button type="button" className={styles.iconButton} aria-label="Hide the notes list" title="Hide the notes list: ⌘P still opens a note (⌥⌘B)" onClick={toggleList}>
+                  <PanelLeftClose size={14} aria-hidden />
+                </button>
+              </>
+            }
           >
             {notes.length > 0 && (
               <SearchField ref={searchBox} className={styles.search} label="Search notes" placeholder="Search notes" shortcut="⌘F" value={query} onValueChange={onQuery} onKeyDown={onSearchKey} />
@@ -604,7 +625,7 @@ export default function NotesView() {
             <ul ref={list} className={styles.list} aria-label="Saved notes" onKeyDown={onListKey}>
               {shown.map((n) => (
                 <li key={n.id}>
-                  <NoteItem note={n} now={now} query={query} expire={expire} current={n.id === selectedId} onOpen={() => select(n.id)} />
+                  <NoteItem note={n} now={now} query={query} current={n.id === selectedId} onOpen={() => select(n.id)} />
                 </li>
               ))}
             </ul>
@@ -613,9 +634,24 @@ export default function NotesView() {
           </Pane>
           )}
 
+
           <Pane
             label="Note"
             title={
+              <>
+                {/* The list hidden: how many notes, and the way back to it, before the title. */}
+                {!listShown && (
+                  <button
+                    type="button"
+                    className={styles.showList}
+                    aria-label="Show the notes list"
+                    title={`${notes.length} note${notes.length === 1 ? "" : "s"} · Show the list (⌥⌘B) · ⌘P opens a note`}
+                    onClick={toggleList}
+                  >
+                    <PanelLeftOpen size={14} aria-hidden />
+                    {notes.length}
+                  </button>
+                )}
               <input
                 className={styles.noteTitle}
                 aria-label="Note title"
@@ -635,6 +671,7 @@ export default function NotesView() {
                 }}
                 disabled={load.state === "loading"}
               />
+              </>
             }
             actions={
               selected && (
@@ -647,17 +684,23 @@ export default function NotesView() {
                   <button
                     type="button"
                     className={styles.iconButton}
+                    aria-label={`Delete after ${KEEP_DAYS} days`}
+                    aria-pressed={selected.expires === true}
+                    title={
+                      selected.expires
+                        ? `Deleted in ${daysLeft(selected, now)} day${daysLeft(selected, now) === 1 ? "" : "s"} unless edited (each edit starts the ${KEEP_DAYS} days again). Click to keep it`
+                        : `Delete this note ${KEEP_DAYS} days after its last edit, when Polyshim starts`
+                    }
+                    onClick={() => toggleExpires(selected)}
+                  >
+                    <Timer size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.iconButton}
                     aria-label="Pin"
                     aria-pressed={selected.pinned}
-                    title={
-                      expire
-                        ? selected.pinned
-                          ? `Pinned: kept at the top until you delete it. Unpin to delete it ${KEEP_DAYS} days after the last edit`
-                          : "Pin: kept at the top, and until you delete it"
-                        : selected.pinned
-                          ? "Pinned: kept at the top. Click to unpin"
-                          : "Pin: keep at the top of the list"
-                    }
+                    title={selected.pinned ? "Pinned: kept at the top. Click to unpin" : "Pin: keep at the top of the list"}
                     onClick={() => togglePin(selected)}
                   >
                     <Pin size={14} fill={selected.pinned ? "currentColor" : "none"} />
@@ -672,7 +715,7 @@ export default function NotesView() {
             }
           >
             {load.state !== "loading" &&
-              (language === "markdown" ? (
+              (language === "markdown" && !raw ? (
                 <Suspense fallback={null}>
                   <MarkdownEditor
                     ref={markdownEditor}
@@ -700,16 +743,18 @@ export default function NotesView() {
                   placeholder="Type or paste anything to keep it for later"
                   value={selected?.text ?? ""}
                   onChange={onText}
-                  language={language}
+                  // Raw Markdown: its text as written, wrapped as a Markdown note always is.
+                  language={language === "markdown" ? "text" : language}
                   highlight={query}
-                  wrap={wrap}
+                  wrap={language === "markdown" || wrap}
                   codeEditing
-                  typography={typographyFor(textStyle, language)}
+                  typography={typographyFor(textStyle, language === "markdown" ? "text" : language)}
                 />
               ))}
             {load.state !== "loading" && (
               <div className={styles.noteBar}>
                 <Segmented label="Mode" options={MODES} value={mode} onChange={setMode} />
+                {mode === "markdown" && <Segmented label="Markdown view" options={MARKDOWN_VIEWS} value={raw ? "raw" : "preview"} onChange={setMarkdownView} />}
                 {selected && mode === "code" && (
                   <span className={styles.languageField}>
                     <select
@@ -761,7 +806,7 @@ export default function NotesView() {
         <StatusText tone={typeof save === "object" ? "error" : undefined}>
           {typeof save === "object" ? `Not saved: ${save.error}` : load.state === "ready" ? (save === "saving" ? "Saving…" : "Saved") : load.state === "loading" ? "Loading…" : "Not saved"}
         </StatusText>
-        {expired > 0 && <StatusText>Deleted {expired} unpinned note{expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days</StatusText>}
+        {expired > 0 && <StatusText>Deleted {expired} note{expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days</StatusText>}
         {selected && <StatusText>{sizeOf(selected.text)}</StatusText>}
       </StatusBar>
     </>
@@ -776,7 +821,7 @@ const count = (n: number, unit: string) => `${n.toLocaleString("en-US")} ${unit}
 /** "3 lines · 120 characters" */
 const sizeOf = (text: string) => `${count(lineCount(text), "line")} · ${count(text.length, "character")}`;
 
-function NoteItem({ note, now, query, expire, current, onOpen }: { note: Note; now: number; query: string; expire: boolean; current: boolean; onOpen: () => void }) {
+function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: number; query: string; current: boolean; onOpen: () => void }) {
   const title = memo(titles, note, shownTitle);
   // Searching: the line where the text is found, when the title doesn't show it.
   const preview = (query && matchLine(note, query)) || memo(previews, note, shownPreview);
@@ -792,8 +837,8 @@ function NoteItem({ note, now, query, expire, current, onOpen }: { note: Note; n
       <span className={styles.itemLine}>
         <span className={styles.itemTime}>
           {editedAgo(note.updated, now)}
-          {expire && !note.pinned && left <= EXPIRING_DAYS && (
-            <span className={styles.expiring} title={`Deleted in ${left} day${left === 1 ? "" : "s"} unless edited or pinned`}>
+          {note.expires && (
+            <span className={left <= EXPIRING_DAYS ? styles.expiring : undefined} title={`Deleted in ${left} day${left === 1 ? "" : "s"} unless edited`}>
               {" "}
               · {left}d left
             </span>

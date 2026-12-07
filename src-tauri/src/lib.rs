@@ -3,9 +3,22 @@ mod measure;
 mod modules;
 mod quit;
 
+/// The identifier a build runs under: a debug build (`pnpm tauri dev`) adds `.dev`, so its notes,
+/// window state and the rest Tauri keeps by identifier are its own, apart from the installed app's.
+fn identifier_for(base: &str, debug: bool) -> String {
+    if debug {
+        format!("{base}.dev")
+    } else {
+        base.to_owned()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     measure::mark_run_start();
+    let mut context = tauri::generate_context!();
+    let config = context.config_mut();
+    config.identifier = identifier_for(&config.identifier, cfg!(debug_assertions));
     tauri::Builder::default()
         // Opens the window where and how big it was left; saved on quitting (see quit.rs).
         .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(quit::WINDOW_STATE).build())
@@ -34,7 +47,7 @@ pub fn run() {
             quit::app_quit,
             measure::measure_report,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(quit::on_run);
 }
@@ -52,4 +65,15 @@ fn show_window_as_fallback(app: tauri::AppHandle) {
             let _ = window.show();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::identifier_for;
+
+    #[test]
+    fn a_debug_build_keeps_its_data_apart() {
+        assert_eq!(identifier_for("app.polyshim", true), "app.polyshim.dev");
+        assert_eq!(identifier_for("app.polyshim", false), "app.polyshim");
+    }
 }

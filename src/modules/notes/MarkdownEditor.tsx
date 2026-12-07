@@ -2,10 +2,12 @@
 // Confluence's are), not Markdown text with its marks hidden. What is written is a heading, a
 // list, a code block; Markdown is only how the note is saved (so copying the note, or sending
 // it to another tool, gives Markdown) and a way to type: "# " starts a heading, "- " a list,
-// "[] " a task, "```" a code block, **bold**, `code`.
+// "[] " a task, "```" a code block, **bold**, `code`. Tables, images and links are GFM's.
 
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import Image from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { renderTableToMarkdown, Table as TableNode, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
 import {
@@ -18,8 +20,34 @@ import {
   useEditor,
   useEditorState,
 } from "@tiptap/react";
+import type { Fragment } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, ChevronDown, ChevronUp, Code, Info, Italic, List, ListChecks, ListOrdered, type LucideIcon, Quote, SquareCode, Strikethrough, X } from "lucide-react";
+import {
+  BetweenHorizontalEnd,
+  BetweenHorizontalStart,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
+  Bold,
+  ChevronDown,
+  ChevronUp,
+  Code,
+  Columns3,
+  Info,
+  Italic,
+  Link,
+  List,
+  ListChecks,
+  ListOrdered,
+  type LucideIcon,
+  Minus,
+  Quote,
+  Rows3,
+  SquareCode,
+  Strikethrough,
+  Table,
+  Trash2,
+  X,
+} from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Typography } from "../../shared/ui/code/CodeEditor";
 import { BLOCK_LANGUAGES, lowlight } from "./codeBlockLanguages";
@@ -65,6 +93,29 @@ function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
   );
 }
 
+/**
+ * TipTap writes every &, < and > in text as &amp;, &lt;, &gt;, so a saved "A & B" reads "A &amp; B"
+ * in Text mode and in the list. Only what Markdown would read otherwise is written so: & before an
+ * entity's name (&amp;lt;), < before a tag (&lt;b>), > starting a text (a quote). Code is as written.
+ * The manager's encoding is private: replaced on this editor's instance.
+ */
+function writeCharactersAsThey(editor: Editor) {
+  const manager = editor.markdown as unknown as {
+    codeTypes: Set<string>;
+    escapeMarkdownSyntax(text: string): string;
+    encodeTextForMarkdown(text: string, node: { marks?: (string | { type: string })[] }, parent?: { type?: string }): string;
+  };
+  manager.encodeTextForMarkdown = (text, node, parent) => {
+    const code = (parent?.type && manager.codeTypes.has(parent.type)) || (node.marks ?? []).some((m) => manager.codeTypes.has(typeof m === "string" ? m : m.type));
+    if (code) return text;
+    const encoded = text
+      .replace(/&(?=[A-Za-z][A-Za-z0-9]*;|#\d+;|#[xX][0-9A-Fa-f]+;)/g, "&amp;")
+      .replace(/<(?=[A-Za-z/!?])/g, "&lt;")
+      .replace(/^>/, "&gt;");
+    return manager.escapeMarkdownSyntax(encoded);
+  };
+}
+
 const EXTENSIONS = [
   // Links aren't followed on click: the app's window would go to them.
   StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
@@ -72,8 +123,28 @@ const EXTENSIONS = [
   CodeBlockLowlight.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) }).configure({ lowlight, enableTabIndentation: true, tabSize: 2 }),
   TaskList,
   TaskItem.configure({ nested: true }),
+  // Tab goes to the next cell (a new row after the last). Markdown has no merged cells.
+  TableNode.extend({
+    // Written as GitHub and Jira write a table: cells not padded to the column's width (TipTap's
+    // are), so a table pasted in is saved as it came.
+    renderMarkdown: (node, h) =>
+      renderTableToMarkdown(node, h)
+        .replace(/^\n+|\n+$/g, "")
+        .replace(/ {2,}\|/g, " |")
+        .replace(/-{4,}/g, "---"),
+  }),
+  TableRow,
+  TableHeader,
+  TableCell,
+  // In a line of text, as Markdown's ![alt](src) is. Shown from https (the window's CSP).
+  Image.configure({ inline: true }),
   Placeholder.configure({ placeholder: "Write here. Type # for a heading, - for a list, [] for a task, ``` for code" }),
-  Markdown,
+  Markdown.extend({
+    onBeforeCreate(event) {
+      this.parent?.(event);
+      writeCharactersAsThey(this.editor);
+    },
+  }),
   MarkdownFind,
 ];
 
@@ -81,8 +152,8 @@ export interface MarkdownEditorHandle {
   focus(): void;
 }
 
-/** What the toolbar's buttons do, and their keys (TipTap's). */
-const ACTIONS: { label: string; key: string; icon: LucideIcon; mark?: string; node?: string; run: (editor: Editor) => void }[] = [
+/** What the toolbar's buttons do, and their keys (TipTap's). Link opens the link bar; Table, in a table, its menu. */
+const ACTIONS: { label: string; key?: string; icon: LucideIcon; mark?: string; node?: string; run: (editor: Editor, openLink: () => void) => void }[] = [
   { label: "Bold", key: "⌘B", icon: Bold, mark: "bold", run: (e) => e.chain().focus().toggleBold().run() },
   { label: "Italic", key: "⌘I", icon: Italic, mark: "italic", run: (e) => e.chain().focus().toggleItalic().run() },
   { label: "Strikethrough", key: "⇧⌘S", icon: Strikethrough, mark: "strike", run: (e) => e.chain().focus().toggleStrike().run() },
@@ -92,6 +163,20 @@ const ACTIONS: { label: string; key: string; icon: LucideIcon; mark?: string; no
   { label: "Task", key: "⇧⌘9", icon: ListChecks, node: "taskList", run: (e) => e.chain().focus().toggleTaskList().run() },
   { label: "Code block", key: "⌥⌘C", icon: SquareCode, node: "codeBlock", run: (e) => e.chain().focus().toggleCodeBlock().run() },
   { label: "Quote", key: "⇧⌘B", icon: Quote, node: "blockquote", run: (e) => e.chain().focus().toggleBlockquote().run() },
+  { label: "Link", icon: Link, mark: "link", run: (_, openLink) => openLink() },
+  { label: "Table", icon: Table, node: "table", run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { label: "Horizontal rule", icon: Minus, run: (e) => e.chain().focus().setHorizontalRule().run() },
+];
+
+/** The Table button's menu, in a table. Its first row stays the header: Markdown's tables have one. */
+const TABLE_ACTIONS: { label: string; icon: LucideIcon; run: (editor: Editor) => void }[] = [
+  { label: "Add row above", icon: BetweenHorizontalStart, run: (e) => e.chain().focus().addRowBefore().run() },
+  { label: "Add row below", icon: BetweenHorizontalEnd, run: (e) => e.chain().focus().addRowAfter().run() },
+  { label: "Add column before", icon: BetweenVerticalStart, run: (e) => e.chain().focus().addColumnBefore().run() },
+  { label: "Add column after", icon: BetweenVerticalEnd, run: (e) => e.chain().focus().addColumnAfter().run() },
+  { label: "Delete row", icon: Rows3, run: (e) => e.chain().focus().deleteRow().run() },
+  { label: "Delete column", icon: Columns3, run: (e) => e.chain().focus().deleteColumn().run() },
+  { label: "Delete table", icon: Trash2, run: (e) => e.chain().focus().deleteTable().run() },
 ];
 
 const BLOCK_STYLES = [
@@ -101,12 +186,51 @@ const BLOCK_STYLES = [
   { value: "3", label: "Heading 3" },
 ];
 
-function Toolbar({ editor }: { editor: Editor }) {
+/** Inside a table, the Table button opens what is done to it (a menu, so the toolbar keeps its size). */
+function TableMenu({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  // Closes on a click elsewhere (not the Table button: it closes it itself) or Esc.
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => !root.current?.parentElement?.contains(e.target as Node) && onClose();
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  return (
+    <div ref={root} className={styles.menu} role="group" aria-label="Table">
+      {TABLE_ACTIONS.map((a, i) => (
+        <span key={a.label} className={styles.menuGroup}>
+          {(i === 2 || i === 4) && <span className={styles.menuDivider} aria-hidden />}
+          <button
+            type="button"
+            className={styles.menuItem}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onClose();
+              a.run(editor);
+            }}
+          >
+            <a.icon size={14} aria-hidden />
+            {a.label}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Toolbar({ editor, openLink }: { editor: Editor; openLink: () => void }) {
+  const [tableMenu, setTableMenu] = useState(false);
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       level: ([1, 2, 3] as const).find((level) => e.isActive("heading", { level })) ?? 0,
-      active: ACTIONS.map((a) => e.isActive((a.mark ?? a.node)!)),
+      active: ACTIONS.map((a) => (a.mark ?? a.node ? e.isActive((a.mark ?? a.node)!) : false)),
+      inTable: e.isActive("table"),
     }),
   });
   return (
@@ -133,19 +257,38 @@ function Toolbar({ editor }: { editor: Editor }) {
       </span>
       {ACTIONS.map((a, i) => (
         <span key={a.label} className={styles.group}>
-          {(i === 4 || i === 7) && <span className={styles.divider} aria-hidden />}
-          <button
-            type="button"
-            className={styles.button}
-            aria-label={a.label}
-            aria-pressed={state.active[i]}
-            title={`${a.label} (${a.key})`}
-            // Keeps the selection: the button works on it.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => a.run(editor)}
-          >
-            <a.icon size={14} aria-hidden />
-          </button>
+          {(i === 4 || i === 7 || i === 9) && <span className={styles.divider} aria-hidden />}
+          {a.node === "table" && state.inTable ? (
+            <span className={styles.menuAnchor}>
+              <button
+                type="button"
+                className={styles.button}
+                aria-label="Table"
+                aria-pressed
+                aria-expanded={tableMenu}
+                title="Rows, columns, delete the table"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTableMenu(!tableMenu)}
+              >
+                <a.icon size={14} aria-hidden />
+                <ChevronDown size={10} aria-hidden />
+              </button>
+              {tableMenu && <TableMenu editor={editor} onClose={() => setTableMenu(false)} />}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={styles.button}
+              aria-label={a.label}
+              aria-pressed={a.mark || a.node ? state.active[i] : undefined}
+              title={a.key ? `${a.label} (${a.key})` : a.label}
+              // Keeps the selection: the button works on it.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => a.run(editor, openLink)}
+            >
+              <a.icon size={14} aria-hidden />
+            </button>
+          )}
         </span>
       ))}
     </div>
@@ -215,6 +358,80 @@ function FindBar(props: { editor: Editor; query: string; onQuery: (q: string) =>
   );
 }
 
+/** The selected text's link: its address, written or changed here; empty removes it. */
+function LinkBar(props: { editor: Editor; href: string; onClose: () => void }) {
+  const { editor } = props;
+  const [href, setHref] = useState(props.href);
+  const apply = () => {
+    const url = href.trim();
+    const chain = editor.chain().focus().extendMarkRange("link");
+    if (!url) chain.unsetLink().run();
+    // Nothing selected, and not in a link: the address is the text.
+    else if (editor.state.selection.empty && !editor.isActive("link")) chain.insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
+    else chain.setLink({ href: url }).run();
+    props.onClose();
+  };
+  return (
+    <div className={styles.findBar} role="group" aria-label="Link">
+      <input
+        autoFocus
+        className={`${styles.findInput} ${styles.linkInput}`}
+        aria-label="Link address"
+        placeholder="https://"
+        value={href}
+        onChange={(e) => setHref(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") apply();
+          else if (e.key === "Escape") props.onClose();
+          else return;
+          e.preventDefault();
+        }}
+      />
+      <button type="button" className={styles.findText} title="Link the selection (↵)" onClick={apply}>
+        Apply
+      </button>
+      {props.href && (
+        <button
+          type="button"
+          className={styles.findText}
+          aria-label="Remove link"
+          title="Remove the link, keeping its text"
+          onClick={() => {
+            editor.chain().focus().extendMarkRange("link").unsetLink().run();
+            props.onClose();
+          }}
+        >
+          Remove
+        </button>
+      )}
+      <button type="button" className={styles.button} aria-label="Close link" title="Close (esc)" onClick={props.onClose}>
+        <X size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * What is copied from the document: its text, without Markdown's marks (the note's Raw view, or
+ * its Copy button, gives Markdown). A block a line; a table's cells split by tabs (a spreadsheet
+ * takes them as cells), its rows by lines; an image is its alt text.
+ */
+function plainText(content: Fragment): string {
+  if (content.firstChild?.isInline) return content.textBetween(0, content.size, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : (leaf.attrs.alt ?? "")));
+  const lines: string[] = [];
+  content.forEach((node) => {
+    if (node.type.name === "table") {
+      node.forEach((row) => {
+        const cells: string[] = [];
+        row.forEach((cell) => cells.push(plainText(cell.content).replace(/\s*\n\s*/g, " ")));
+        lines.push(cells.join("\t"));
+      });
+    } else if (node.isTextblock) lines.push(plainText(node.content));
+    else if (!node.isLeaf) lines.push(plainText(node.content));
+  });
+  return lines.join("\n");
+}
+
 /** Without the newlines at the end: the empty paragraph kept after a last list or heading (to write on after it). */
 const trimEnd = (text: string) => text.replace(/\n+$/, "");
 
@@ -234,6 +451,8 @@ export default function MarkdownEditor(props: {
   // The Markdown last given out: the same text coming back as `value` isn't loaded again.
   const emitted = useRef(props.value);
   const [find, setFind] = useState<string | null>(null);
+  // The link bar's address while it is open.
+  const [link, setLink] = useState<string | null>(null);
   const edited = useRef(false);
   const [reformats, setReformats] = useState(false);
   const findInput = useRef<HTMLInputElement>(null);
@@ -258,16 +477,8 @@ export default function MarkdownEditor(props: {
         if (key === "g") return goTo(view.state, view.dispatch, event.shiftKey);
         return false;
       },
-      // Copied text is Markdown, as the note is saved: pasted into Jira, GitHub or Slack it keeps
-      // its form. Inside one code block it is the code alone.
-      clipboardTextSerializer: (slice, view): string => {
-        const plain = () => slice.content.textBetween(0, slice.content.size, "\n\n");
-        const only = slice.content.childCount === 1 ? slice.content.firstChild : null;
-        if (only?.type.spec.code) return only.textContent;
-        const doc = view.state.schema.topNodeType.createAndFill(null, slice.content);
-        const markdown: string | null | undefined = doc && editorRef.current?.markdown?.serialize(doc.toJSON());
-        return markdown ? markdown.replace(/\n+$/, "") : plain();
-      },
+      // Copied text is the text as read (Raw view copies Markdown). Rich apps get ProseMirror's HTML too.
+      clipboardTextSerializer: (slice) => trimEnd(plainText(slice.content)),
       // Plain text pasted in is read as Markdown (a pasted "# title" is a heading), but not in
       // a code block, nor what was copied from a note (ProseMirror's own HTML keeps its form).
       handlePaste: (view, event) => {
@@ -312,7 +523,7 @@ export default function MarkdownEditor(props: {
   const { font, size, lineHeight } = props.typography;
   return (
     <div className={styles.editor}>
-      {editor && <Toolbar editor={editor} />}
+      {editor && <Toolbar editor={editor} openLink={() => setLink(editor.getAttributes("link").href ?? "")} />}
       {reformats && (
         <div className={styles.notice} role="status">
           <Info size={14} aria-hidden />
@@ -323,6 +534,16 @@ export default function MarkdownEditor(props: {
             </button>
           )}
         </div>
+      )}
+      {editor && link !== null && (
+        <LinkBar
+          editor={editor}
+          href={link}
+          onClose={() => {
+            setLink(null);
+            editor.commands.focus();
+          }}
+        />
       )}
       {editor && find !== null && (
         <FindBar

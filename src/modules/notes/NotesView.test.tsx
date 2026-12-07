@@ -64,6 +64,8 @@ describe("NotesView", () => {
     save.mockReset();
     save.mockResolvedValue();
     setAside.mockReset();
+    // Markdown notes open as a document unless a test switches them to raw.
+    localStorage.removeItem("polyshim:notes:raw");
   });
 
   it("starts a note from typing and saves it", async () => {
@@ -84,30 +86,40 @@ describe("NotesView", () => {
     expect(editor().value).toBe("older");
   });
 
-  it("keeps every note unless deleting old unpinned ones is turned on", async () => {
-    localStorage.removeItem("polyshim:notes:expire");
-    await open([note("a", "old", { updated: Date.now() - 8 * DAY }), note("b", "fresh")]);
+  it("keeps every note unless it is set to be deleted after 7 days, from its own button", async () => {
+    await open([note("a", "old", { updated: Date.now() - 8 * DAY }), note("b", "fresh", { updated: Date.now() + 1 })]);
     expect(titles()).toEqual(["fresh", "old"]);
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
-    const expire = screen.getByRole("button", { name: "Delete unpinned notes after 7 days" });
-    expect(expire).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    const expires = screen.getByRole("button", { name: "Delete after 7 days" });
+    expect(expires).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByText(/d left/)).not.toBeInTheDocument();
-    await userEvent.click(expire);
-    expect(expire).toHaveAttribute("aria-pressed", "true");
-    expect(localStorage.getItem("polyshim:notes:expire")).toBe("on");
+    await userEvent.click(expires);
+    expect(expires).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(lastSaved().find((n) => n.id === "b")).toMatchObject({ expires: true }));
+    // Not an edit: the note keeps its time. The list says how long it has.
+    expect(lastSaved().find((n) => n.id === "b")!.updated).toBeGreaterThan(Date.now() - DAY);
+    expect(within(screen.getByRole("list", { name: "Saved notes" })).getByText(/7d left/)).toBeInTheDocument();
     // Not at once: when the app next starts.
     expect(titles()).toHaveLength(2);
-    localStorage.removeItem("polyshim:notes:expire");
+    await userEvent.click(expires);
+    await waitFor(() => expect(lastSaved().find((n) => n.id === "b")).not.toHaveProperty("expires"));
   });
 
-  it("drops expired notes when loading, when turned on, and says so", async () => {
-    localStorage.setItem("polyshim:notes:expire", "on");
-    await open([note("a", "old", { updated: Date.now() - 8 * DAY }), note("b", "fresh")]);
-    expect(titles()).toHaveLength(1);
-    expect(screen.getByRole("status")).toHaveTextContent("Deleted 1 unpinned note not edited for 7 days");
+  it("drops the notes set to expire and not edited for 7 days when loading, and says so", async () => {
+    await open([note("a", "old", { updated: Date.now() - 8 * DAY, expires: true }), note("b", "old, kept", { updated: Date.now() - 8 * DAY }), note("c", "fresh", { expires: true })]);
+    expect(titles()).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent("Deleted 1 note not edited for 7 days");
     await waitFor(() => expect(save).toHaveBeenCalled());
-    expect(lastSaved().map((n) => n.id)).toEqual(["b"]);
-    localStorage.removeItem("polyshim:notes:expire");
+    expect(lastSaved().map((n) => n.id).sort()).toEqual(["b", "c"]);
+  });
+
+  it("turns the old switch for every unpinned note into each one's own, once", async () => {
+    localStorage.setItem("polyshim:notes:expire", "on");
+    await open([note("a", "one"), note("b", "pinned", { pinned: true })]);
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(lastSaved().find((n) => n.id === "a")).toMatchObject({ expires: true });
+    expect(lastSaved().find((n) => n.id === "b")).not.toHaveProperty("expires");
+    expect(localStorage.getItem("polyshim:notes:expire")).toBeNull();
   });
 
   it("pins a note", async () => {
@@ -126,15 +138,6 @@ describe("NotesView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(titles()).toHaveLength(2);
     await waitFor(() => expect(lastSaved()).toHaveLength(2));
-  });
-
-  it("deletes every unpinned note at once", async () => {
-    await open([note("a", "one"), note("b", "two"), note("c", "pinned", { pinned: true })]);
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
-    await userEvent.click(screen.getByRole("button", { name: "Clear unpinned (2)" }));
-    expect(screen.queryByRole("group", { name: "Notes list" })).not.toBeInTheDocument();
-    expect(screen.getByText("Deleted 2 unpinned notes")).toBeInTheDocument();
-    await waitFor(() => expect(lastSaved().map((n) => n.id)).toEqual(["c"]));
   });
 
   it("shows when a note was edited, never in the future", async () => {
@@ -283,13 +286,12 @@ describe("NotesView", () => {
   });
 
   it("shows the line after the title, and when a note is about to go", async () => {
-    localStorage.setItem("polyshim:notes:expire", "on");
-    await open([note("a", "title\n\n  body line", { updated: Date.now() - 6 * DAY }), note("b", "text", { title: "Named" })]);
+    await open([note("a", "title\n\n  body line", { updated: Date.now() - 6 * DAY, expires: true }), note("b", "text", { title: "Named" })]);
     const list = screen.getByRole("list", { name: "Saved notes" });
     expect(within(list).getByText("body line")).toBeInTheDocument();
     expect(within(list).getByText("text")).toBeInTheDocument();
+    expect(within(list).getByText(/1d left/)).toBeInTheDocument();
     expect(within(list).getAllByText(/d left/)).toHaveLength(1);
-    localStorage.removeItem("polyshim:notes:expire");
   });
 
   it("shows a Markdown note's title and preview as they read", async () => {
@@ -405,6 +407,10 @@ describe("NotesView", () => {
     expect(screen.getByText("Commands (⇧⌘P) work on JSON: select the JSON in this note, or switch it to Code.")).toBeInTheDocument();
     fireEvent.change(editor(), { target: { value: "plain words!" } });
     expect(screen.queryByText(/^Commands \(⇧⌘P\)/)).toBeNull();
+    // Or until closed.
+    fireEvent.keyDown(window, { key: "P", metaKey: true, shiftKey: true });
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/^Commands \(⇧⌘P\)/)).toBeNull();
   });
 
   it("switches a note between Text, Markdown and Code (in a language), without it counting as an edit", async () => {
@@ -479,16 +485,27 @@ describe("NotesView", () => {
     expect(screen.queryByText(/^JSON: /)).toBeNull();
   });
 
-  it("hides the notes list with ⌥⌘B or its button, and remembers it", async () => {
+  it("hides the notes list with ⌥⌘B or its button, leaving a button with the count in the note's head, and remembers it", async () => {
     localStorage.removeItem("polyshim:notes:list");
-    await open([note("a", "x")]);
-    fireEvent.keyDown(window, { key: "∫", code: "KeyB", altKey: true, metaKey: true });
+    await open([note("a", "x"), note("b", "y")]);
+    // The button is the list's own, not the tool header's.
+    const listPane = screen.getByRole("region", { name: "Notes" });
+    await userEvent.click(within(listPane).getByRole("button", { name: "Hide the notes list" }));
     expect(screen.queryByRole("list", { name: "Saved notes" })).toBeNull();
     expect(editor().value).toBe("x");
     expect(localStorage.getItem("polyshim:notes:list")).toBe("off");
-    await userEvent.click(screen.getByRole("button", { name: "Show the notes list" }));
+    // What stays, in the note's head: how many notes, and the way back to the list.
+    expect(screen.queryByRole("region", { name: "Notes" })).toBeNull();
+    const show = within(screen.getByRole("region", { name: "Note" })).getByRole("button", { name: "Show the notes list" });
+    expect(show).toHaveTextContent("2");
+    expect(show).toHaveAttribute("title", expect.stringContaining("2 notes"));
+    await userEvent.click(show);
     expect(screen.getByRole("list", { name: "Saved notes" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show the notes list" })).toBeNull();
     expect(localStorage.getItem("polyshim:notes:list")).toBe("on");
+    fireEvent.keyDown(window, { key: "∫", code: "KeyB", altKey: true, metaKey: true });
+    expect(screen.getByRole("button", { name: "Show the notes list" })).toBeInTheDocument();
+    localStorage.removeItem("polyshim:notes:list");
   });
 
   it("opens a note found with ⌘P, by its title or text", async () => {
@@ -524,6 +541,25 @@ describe("NotesView", () => {
     expect(editor()).toHaveAttribute("data-language", "markdown");
     fireEvent.change(editor(), { target: { value: "# Title\n\nmore" } });
     await waitFor(() => expect(lastSaved()[0]).toMatchObject({ text: "# Title\n\nmore", language: "markdown" }));
+  });
+
+  it("shows a Markdown note as raw Markdown from the View switch, the same note, and remembers it", async () => {
+    await open([note("a", "# Title", { language: "markdown" }), note("b", "plain")]);
+    const view = () => screen.queryByRole("radiogroup", { name: "Markdown view" });
+    expect(view()).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Preview" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("radio", { name: "Raw" }));
+    // The text as written, in the code editor, wrapped, in a fixed-width font.
+    expect(editor()).toHaveAttribute("data-language", "text");
+    expect(editor()).toHaveAttribute("data-wrap", "true");
+    expect(editor()).toHaveValue("# Title");
+    expect(JSON.parse(editor().getAttribute("data-typography")!).font).toBe("mono");
+    fireEvent.change(editor(), { target: { value: "# Title\n\n**more**" } });
+    await waitFor(() => expect(lastSaved()[0]).toMatchObject({ text: "# Title\n\n**more**", language: "markdown" }));
+    expect(localStorage.getItem("polyshim:notes:raw")).toBe("on");
+    // Only Markdown notes have it.
+    await userEvent.click(screen.getByText("plain"));
+    expect(view()).not.toBeInTheDocument();
   });
 
   it("changes the notes' text from the Text button and ⌘+ / ⌘− / ⌘0, and remembers it", async () => {

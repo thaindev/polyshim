@@ -215,6 +215,30 @@
   margin-top: 1px;
 }
 
+.bannerText {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Its ✕, in the banner's color, at the end of the first line. */
+.bannerClose {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin: -2px -4px -2px 0;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.bannerClose:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .warning {
   background: var(--warn-bg);
   color: var(--warn);

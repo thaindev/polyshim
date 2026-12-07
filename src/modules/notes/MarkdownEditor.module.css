@@ -389,3 +389,112 @@
 .codeBlock :global(.hljs-meta) {
   color: var(--muted);
 }
+
+/* Tables: ruled cells, the header row on a tint; wide ones scroll sideways. */
+.content :global(.ProseMirror) :global(.tableWrapper) {
+  overflow-x: auto;
+}
+
+.content :global(.ProseMirror) table {
+  border-collapse: collapse;
+  table-layout: auto;
+  margin: 0.25em 0;
+}
+
+.content :global(.ProseMirror) th,
+.content :global(.ProseMirror) td {
+  position: relative;
+  min-width: 3em;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+  /* A column's alignment (:---:) is the cell's own style. */
+  text-align: left;
+}
+
+.content :global(.ProseMirror) th {
+  background: var(--hover);
+  font-weight: 600;
+}
+
+/* Cells selected together (drag across them): tinted under their text (--accent-soft is opaque in dark). */
+.content :global(.ProseMirror) :is(th, td):global(.selectedCell) {
+  background: var(--accent-soft);
+}
+
+.content :global(.ProseMirror) img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: var(--radius-sm);
+}
+
+.content :global(.ProseMirror) img:global(.ProseMirror-selectednode) {
+  outline: 2px solid var(--accent);
+}
+
+/* The Table button's menu, in a table: below it, as the notes list's ⋯ menu, opening leftward
+   (the button is toward the toolbar's end, and the note's box clips what goes past it). */
+.menuAnchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuAnchor > .button {
+  width: auto;
+  gap: 1px;
+  padding: 0 4px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.menuGroup {
+  display: contents;
+}
+
+.menuDivider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem svg {
+  color: var(--muted);
+}
+
+.menuItem:hover {
+  background: var(--hover);
+}
+
+/* The link bar's address: wider than find's. */
+.linkInput {
+  max-width: 360px;
+}

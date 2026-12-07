@@ -14,9 +14,11 @@ export interface Note {
   title?: string;
   /** How the note is written and shown (its mode, and a code note's language): picked by the user, guessed once when pasted text starts it. */
   language: NoteLanguage;
+  /** Set (true) by the user on a note to delete it `KEEP_DAYS` after its last edit; notes are kept otherwise. */
+  expires?: true;
 }
 
-/** Unpinned notes are deleted this long after their last edit. */
+/** A note set to expire is deleted this long after its last edit. */
 export const KEEP_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 const VERSION = 1;
@@ -43,11 +45,30 @@ export function titleOf(note: Pick<Note, "text" | "title">): string {
 const LINE_MARK = /^(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|>\s*)/;
 /** Markdown's marks around text: **bold**, __bold__, ~~struck~~, `code`. */
 const INLINE_MARK = /(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1|`([^`\n]+)`/g;
+/** A link's or an image's text: [text](url), ![alt](src). */
+const LINK = /!?\[([^\]\n]*)\]\([^)\s]*(?:\s+"[^"]*")?\)/g;
+/** What Markdown notes saved before wrote for &, < and >: read as the characters (in one pass, so &amp;lt; is "&lt;"). */
+const ENTITY = /&(?:amp|lt|gt);/g;
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">" };
+/** A table's row, | a | b |, and the rule under its header, | --- | :-: |. */
+const TABLE_ROW = /^\|.*\|$/;
+const TABLE_RULE = /^\|[\s|:-]*-[\s|:-]*\|$/;
 
 /** A Markdown note's line as it reads, without its marks; other notes' lines as written. */
 export function readable(line: string, markdown: boolean): string {
   if (!markdown) return line;
-  return line.replace(LINE_MARK, "").replace(INLINE_MARK, (_, _mark, inner?: string, code?: string) => inner ?? code ?? "");
+  if (TABLE_RULE.test(line)) return "";
+  const cells = TABLE_ROW.test(line)
+    ? line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim().replaceAll("\\|", "|"))
+        .join(" · ")
+    : line.replace(LINE_MARK, "");
+  return cells
+    .replace(LINK, "$1")
+    .replace(INLINE_MARK, (_, _mark, inner?: string, code?: string) => inner ?? code ?? "")
+    .replace(ENTITY, (entity) => ENTITIES[entity]);
 }
 
 /** The title shown for the note: its name as given, or its first line as it reads. */
@@ -110,14 +131,14 @@ export function lineCount(text: string): number {
 /** Shown as running out from this many days left. */
 export const EXPIRING_DAYS = 2;
 
-/** Days left before an unpinned note is deleted: 1 to `KEEP_DAYS` (the clock shown may lag a just-edited note). */
+/** Days left before a note set to expire is deleted: 1 to `KEEP_DAYS` (the clock shown may lag a just-edited note). */
 export function daysLeft(note: Note, now = Date.now()): number {
   return Math.min(KEEP_DAYS, Math.max(1, Math.ceil((note.updated + KEEP_DAYS * DAY - now) / DAY)));
 }
 
-/** Drops unpinned notes not edited for `KEEP_DAYS`. */
+/** Drops the notes set to expire and not edited for `KEEP_DAYS`. */
 export function dropExpired(notes: Note[], now = Date.now()): { notes: Note[]; dropped: number } {
-  const kept = notes.filter((n) => n.pinned || now - n.updated < KEEP_DAYS * DAY);
+  const kept = notes.filter((n) => !n.expires || now - n.updated < KEEP_DAYS * DAY);
   return { notes: kept, dropped: notes.length - kept.length };
 }
 
@@ -143,11 +164,12 @@ export function deserialize(text: string): Note[] | null {
     if (!Array.isArray(data.notes)) return null;
     return data.notes.filter(
       (n): n is Note => typeof n?.id === "string" && typeof n.text === "string" && typeof n.updated === "number",
-    ).map(({ title, language, ...n }) => ({
+    ).map(({ title, language, expires, ...n }) => ({
       ...n,
       created: typeof n.created === "number" ? n.created : n.updated,
       pinned: n.pinned === true,
       ...(typeof title === "string" && { title }),
+      ...(expires === true && { expires }),
       // Notes saved before modes (or with a language no longer offered): guessed once, then kept.
       language: isNoteLanguage(language) ? language : languageOf(n.text),
     }));
