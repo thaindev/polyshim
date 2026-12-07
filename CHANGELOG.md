@@ -6,6 +6,8 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - Every tool's footer ends with **⌘/ Shortcuts**: the key to the list of shortcuts, which a click on it opens too.
