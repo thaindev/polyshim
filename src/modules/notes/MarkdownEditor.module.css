@@ -418,8 +418,16 @@
   color: var(--muted);
 }
 
-/* Tables: ruled cells, the header row on a tint; wide ones scroll sideways. */
-.content :global(.ProseMirror) :global(.tableWrapper) {
+/* Tables: ruled cells, the header row on a tint. A table narrower than the text column sits in it,
+   at its left edge; a wider one spreads into the margins, centered, up to the editor's width (the
+   user asked for it, 2026-12: text keeps its 80ch), then scrolls sideways. The wrapper is as wide as
+   the column or the table, whichever is wider, centered across the editor. */
+.content :global(.ProseMirror) > :global(.tableWrapper) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: max-content;
+  min-width: min(80ch, 100%);
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -529,10 +537,11 @@
 
 /* The note in a centered column ~80 characters wide, as Jira or Notion keep it: a line across a
    wide window is hard to follow. A grid, so the column is the note's own 80ch (a heading's bigger
-   ch would make it wider). */
+   ch would make it wider). The margins' minimum is 0, not auto: a wide table spans them, and its
+   width would widen them, narrowing the column. */
 .content :global(.ProseMirror) {
   display: grid;
-  grid-template-columns: 1fr minmax(0, 80ch) 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 80ch) minmax(0, 1fr);
   align-content: start;
 }
 

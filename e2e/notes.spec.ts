@@ -678,3 +678,53 @@ test("a long JSON note switches to Markdown without freezing the app", async ({ 
   // It took ~8 s (WebKit's regexes reading the rest of the text at every piece); now under 1.
   expect(Date.now() - start).toBeLessThan(3000);
 });
+
+test("a wide table spreads past the text column; a narrow one stays in it", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByLabel("Note text").fill("x");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.locator(".ProseMirror");
+  await expect(doc).toBeVisible();
+  const long = "a description long enough to need more room than the text column gives it, ".repeat(2);
+  const markdown = [
+    "A paragraph of text, in the column.",
+    "",
+    "| a | b |",
+    "|---|---|",
+    "| 1 | 2 |",
+    "",
+    "| # | Feature | Task | Description | SP |",
+    "|---|---|---|---|---|",
+    `| 1 | REQ001 | Integrate API for the user and members | ${long} | 0.5 |`,
+  ].join("\n");
+  await doc.click();
+  await page.keyboard.press("Meta+a");
+  await doc.evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, markdown);
+  const tables = doc.locator("table");
+  await expect(tables).toHaveCount(2);
+  const text = (await doc.locator("p").first().boundingBox())!;
+  const narrow = (await tables.nth(0).boundingBox())!;
+  const wide = (await tables.nth(1).boundingBox())!;
+  const editor = (await doc.boundingBox())!;
+  // The narrow one at the text's left edge.
+  expect(Math.abs(narrow.x - text.x)).toBeLessThan(1);
+  expect(narrow.width).toBeLessThan(text.width);
+  // The wide one past the column on both sides, centered on it, inside the editor.
+  expect(wide.width).toBeGreaterThan(text.width + 100);
+  expect(wide.x).toBeLessThan(text.x);
+  expect(Math.abs(wide.x + wide.width / 2 - (text.x + text.width / 2))).toBeLessThan(2);
+  expect(wide.x).toBeGreaterThanOrEqual(editor.x);
+  expect(wide.x + wide.width).toBeLessThanOrEqual(editor.x + editor.width);
+  for (const theme of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: theme }).click();
+    await page.screenshot({ path: `test-results/notes-wide-table-${theme.toLowerCase()}.png` });
+  }
+});

@@ -12,6 +12,7 @@ The release workflow copies the section of the version being released into its G
 
 ### Changed
 
+- **Notes**: in a Markdown note, a table wider than the text spreads into the margins, up to the editor's width, so its columns wrap less; text keeps its reading width, and a narrow table stays in line with it.
 - **Notes**: a Markdown note reads easier: it is a centered column about 80 characters wide, as in Jira or Notion; its text is a step larger than the size set for notes (15 px by default) and more spaced; headings stand out (sections over a rule); links are the only orange text; code, code blocks and table heads sit on a box; quotes are a callout on an orange bar. In the dark theme its text is a little softer than bold and headings.
 
 ### Fixed
