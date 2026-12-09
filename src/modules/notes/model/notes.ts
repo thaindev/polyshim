@@ -178,7 +178,7 @@ export function deserialize(text: string): Note[] | null {
   }
 }
 
-export type Target = "json" | "url" | "curl";
+export type Target = "openapi" | "json" | "url" | "curl";
 
 /**
  * A note is in one of three modes, picked by the user: plain text, Markdown (shown as a
@@ -230,12 +230,18 @@ const MARKDOWN = /^#{1,6} \S|^\s*[-*] \[[ xX]\] |^```|\*\*[^*\n]+\*\*/m;
 
 const JSON_LIKE = /^[[{][\s\S]*[\]}]$/;
 
-export const TARGET_LABEL: Record<Target, string> = { json: "JSON", url: "URL Parser", curl: "cURL" };
+export const TARGET_LABEL: Record<Target, string> = { openapi: "OpenAPI", json: "JSON", url: "URL Parser", curl: "cURL" };
+
+/** An OpenAPI or Swagger spec: "openapi: 3…" / "swagger: 2.0" at its top level, in YAML or (near its start) in JSON. */
+const OPENAPI_YAML = /(?:^|\n)(?:openapi|swagger)\s*:\s*["']?[23]\./;
+const OPENAPI_JSON = /^\{[\s\S]{0,4000}?"(?:openapi|swagger)"\s*:\s*"[23]\./;
 
 /** The tool that reads this text, if one does. */
 export function targetOf(text: string): Target | null {
   const t = text.trim();
   if (!t) return null;
+  // Before JSON: a spec in JSON is read better as its endpoints.
+  if (OPENAPI_YAML.test(t) || OPENAPI_JSON.test(t)) return "openapi";
   if (JSON_LIKE.test(t)) return "json";
   if (/^<?["']?https?:\/\/\S+$/.test(t)) return "url";
   const command = /^curl\s/.test(t) || FETCH_START.test(t) || POWERSHELL.test(t);

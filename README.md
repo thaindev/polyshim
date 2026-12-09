@@ -43,6 +43,7 @@ A *shim* is the thin piece that makes two things fit. Polyshim is a set of them,
 | | cURL | Read a curl, fetch or PowerShell request (as copied from DevTools), edit it, and get fetch, axios, Python, C#, Go or PowerShell code |
 | **Format** | JSON | Beautify, minify, escape; query with paths; tree view; fixes almost-JSON (comments, single quotes, trailing commas) |
 | | JSON ↔ YAML / CSV | Convert between JSON, YAML and CSV, or generate TypeScript types |
+| | OpenAPI | Read an OpenAPI 3 or Swagger 2 spec (JSON or YAML): endpoints by tag, their parameters, bodies and responses as TypeScript; an endpoint as curl (to the cURL tool), an example to the JSON tool. Nothing is sent |
 | | Text Diff | Line and word diff, unified or side by side; ignore whitespace or case; compare JSON with keys sorted |
 | | Regex Tester | JavaScript regex with live highlighting, named groups, replace preview, and code to copy |
 | | Time Converter | Unix timestamps (s, ms, µs, ns) and dates in UTC, local time or any time zone |

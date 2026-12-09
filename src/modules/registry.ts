@@ -8,6 +8,7 @@ import { hashModule } from "./hash";
 import { jsonModule } from "./json";
 import { jwtModule } from "./jwt";
 import { numberModule } from "./number";
+import { openApiModule } from "./openapi";
 import { regexModule } from "./regex";
 import { notesModule } from "./notes";
 import { timeModule } from "./time";
@@ -39,6 +40,7 @@ export const MODULES: readonly ToolModule[] = [
   curlModule,
   jsonModule,
   dataModule,
+  openApiModule,
   diffModule,
   regexModule,
   timeModule,

@@ -183,6 +183,12 @@ describe("targetOf", () => {
     ["just text", null],
     ["https://a.com and more words", null],
     ["", null],
+    ["openapi: 3.0.3\ninfo:\n  title: Petstore", "openapi"],
+    ["# spec\nswagger: '2.0'\npaths: {}", "openapi"],
+    ['{\n  "openapi": "3.1.0",\n  "info": {}\n}', "openapi"],
+    ['{"info": {"title": "x"}, "swagger": "2.0"}', "openapi"],
+    ['{"openapi": true}', "json"],
+    ["info:\n  openapi: 3.0.0", null],
   ])("%s", (text, expected) => {
     expect(targetOf(text)).toBe(expected);
   });

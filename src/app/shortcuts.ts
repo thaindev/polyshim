@@ -75,6 +75,7 @@ export const TOOL_SHORTCUTS: Record<string, { uses?: Part[]; items?: Shortcut[] 
   codec: { uses: ["editor", "tree"] },
   encryption: { uses: ["editor", "tree"] },
   data: { uses: ["editor"] },
+  openapi: { uses: ["editor"] },
   jwt: { uses: ["editor"] },
 };
 

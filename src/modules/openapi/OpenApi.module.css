@@ -1,0 +1,240 @@
+/* The endpoints pane: scrolls as a whole; a row opens its operation below it. */
+.endpoints {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px 16px;
+}
+
+.empty {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.search {
+  margin: 4px 0 8px;
+}
+
+.tag {
+  margin: 12px 4px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.row[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+/* The method in the color the code editors give keys, numbers, warnings and errors: read at a
+   glance, as in every API tool, without a fill of its own. */
+.method {
+  flex-shrink: 0;
+  width: 52px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.method[data-method="GET"] {
+  color: var(--code-key);
+}
+
+.method[data-method="POST"] {
+  color: var(--code-number);
+}
+
+.method:is([data-method="PUT"], [data-method="PATCH"]) {
+  color: var(--warn);
+}
+
+.method[data-method="DELETE"] {
+  color: var(--err);
+}
+
+.path {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.deprecated {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.summary {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* An operation, opened under its row. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 12px 20px;
+  padding: 10px 0 4px 12px;
+  border-left: 2px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.description {
+  margin: 0;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.note {
+  margin: 0;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.contentType {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.required {
+  margin-left: 2px;
+  color: var(--err);
+}
+
+.params {
+  border-collapse: collapse;
+  user-select: text;
+}
+
+.params td {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.paramName,
+.paramType {
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.paramIn {
+  color: var(--muted);
+}
+
+.paramType {
+  color: var(--code-key);
+}
+
+.response {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.responseHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.status {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.status[data-status="2"] {
+  color: var(--ok);
+}
+
+.status:is([data-status="4"], [data-status="5"]) {
+  color: var(--err);
+}
+
+/* A schema's TypeScript (or an example), on the code editors' box. */
+.types {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.typesBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--code-bg);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.typesBar > span {
+  flex: 1;
+}
+
+.server {
+  font-family: var(--mono);
+}
