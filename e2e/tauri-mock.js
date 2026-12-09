@@ -4,6 +4,8 @@
 // calls get null.
 window.__TAURI_INTERNALS__ = {
   invoke: async (cmd, args, options) => {
+    // Links opened in the browser: kept for tests to read.
+    if (cmd === "plugin:opener|open_url") return void (window.__opened ??= []).push(args.url);
     if (cmd === "notes_load") return localStorage.getItem("e2e:notes") ?? "";
     if (cmd === "notes_save") return void localStorage.setItem("e2e:notes", args.data);
     if (cmd === "json_format") {

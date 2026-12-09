@@ -20,6 +20,9 @@ pub fn run() {
     let config = context.config_mut();
     config.identifier = identifier_for(&config.identifier, cfg!(debug_assertions));
     tauri::Builder::default()
+        // Links in notes open in the default browser (http, https, mailto: the capability's scope),
+        // only when asked (⌘-click, Open): `init()` would add a script opening every link clicked.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         // Opens the window where and how big it was left; saved on quitting (see quit.rs).
         .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(quit::WINDOW_STATE).build())
         .menu(quit::menu)

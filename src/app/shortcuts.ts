@@ -58,6 +58,7 @@ export const TOOL_SHORTCUTS: Record<string, { uses?: Part[]; items?: Shortcut[] 
       { keys: ["⌥⌘B"], action: "Hide the notes list, or show it" },
       { keys: ["⇧⌘P"], action: "Format, minify or sort JSON: a Code note's, or what is selected in a Text note" },
       { keys: ["⌘B", "⌘I", "⌘E"], action: "Markdown note: bold / italic / code; type # - [] ``` to format a line" },
+      { keys: ["⌘-click"], action: "Markdown note: open a link in your browser" },
       { keys: ["⇥", "⇧⇥"], action: "Indent / outdent (esc then ⇥ leaves the note)" },
       { keys: ["⌘+", "⌘−", "⌘0"], action: "Larger / smaller text, or back to the usual size" },
     ],

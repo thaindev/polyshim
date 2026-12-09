@@ -58,6 +58,7 @@ sha1 = "0.10"
 sha3 = "0.10"
 hmac = "0.12"
 tauri-plugin-window-state = "2"
+tauri-plugin-opener = "2"
 
 
 # Optimize dependencies in dev so KDFs (Argon2/scrypt) stay fast; our crate stays debuggable.

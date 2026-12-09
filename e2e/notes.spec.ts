@@ -728,3 +728,39 @@ test("a wide table spreads past the text column; a narrow one stays in it", asyn
     await page.screenshot({ path: `test-results/notes-wide-table-${theme.toLowerCase()}.png` });
   }
 });
+
+test("⌘-click on a link in a Markdown note opens it in the browser; a plain click puts the cursor in it", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByLabel("Note text").fill("read the [docs](https://example.com/docs) today");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const link = tool.locator(".ProseMirror a");
+  await expect(link).toHaveText("docs");
+  const opened = () => page.evaluate(() => (window as unknown as { __opened?: string[] }).__opened ?? []);
+  await link.click();
+  expect(await opened()).toEqual([]);
+  await link.click({ modifiers: ["Meta"] });
+  await expect.poll(opened).toEqual(["https://example.com/docs"]);
+  // The note is as it was: the click opened, it didn't edit.
+  await tool.getByRole("radio", { name: "Raw" }).click();
+  await expect(tool.getByLabel("Note text")).toContainText("read the [docs](https://example.com/docs) today");
+});
+
+test("a link shows the hand only while ⌘ is held (⌘-click opens it; a click edits)", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByLabel("Note text").fill("read the [docs](https://example.com/docs)");
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const link = tool.locator(".ProseMirror a");
+  const cursor = () => link.evaluate((el) => getComputedStyle(el).cursor);
+  await link.hover();
+  expect(await cursor()).not.toBe("pointer");
+  await page.keyboard.down("Meta");
+  await expect.poll(cursor).toBe("pointer");
+  await page.keyboard.up("Meta");
+  await expect.poll(cursor).not.toBe("pointer");
+});

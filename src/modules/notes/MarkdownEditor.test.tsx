@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/react";
 import MarkdownEditor from "./MarkdownEditor";
 
+const openUrl = vi.hoisted(() => vi.fn(async (_url: string) => undefined));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
+
 const TYPOGRAPHY = { font: "sans", size: 12, lineHeight: 1.5 } as const;
 const NOTE = '# Deploy\n\nrun **the** job\n\n- [ ] rotate it\n\n```json\n{"a": 1}\n```';
 
@@ -308,5 +311,22 @@ describe("MarkdownEditor", () => {
     expect(await screen.findByRole("textbox", { name: "Link address" })).toHaveValue("https://example.com");
     fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("read the docs"));
+  });
+
+  it("opens a link's address in the browser from the link bar, only a web or mail address", async () => {
+    const { doc } = open("read the [docs](https://example.com/docs)");
+    await waitFor(() => expect(doc()).toHaveTextContent("read the docs"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      editor.commands.setTextSelection(12);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    const url = await screen.findByRole("textbox", { name: "Link address" });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(openUrl).toHaveBeenLastCalledWith("https://example.com/docs");
+    // Not an address to open: no button.
+    fireEvent.change(url, { target: { value: "file:///etc/hosts" } });
+    expect(screen.queryByRole("button", { name: "Open" })).not.toBeInTheDocument();
+    expect(openUrl).toHaveBeenCalledTimes(1);
   });
 });

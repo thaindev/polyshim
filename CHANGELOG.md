@@ -8,6 +8,7 @@ The release workflow copies the section of the version being released into its G
 
 ### Added
 
+- **Notes**: a link in a Markdown note opens in your default browser: ⌘-click it (the pointer turns to a hand while ⌘ is held), or **Open** in its link bar. Only web and mail addresses open; a plain click still puts the cursor in the link, to edit it.
 - **JSON**: characters that look like a line break, a space or nothing but that JSON doesn't take (U+2028 line separator, non-breaking and zero-width spaces …), as text copied from a web page or a chat can hold, are found for you: the editors show them as a red •, with their code in the tooltip; when one is where the JSON fails, the error says which it is; and **Fix & format** turns them into the line break or space they look like (inside strings they stay, as JSON allows).
 
 ### Changed

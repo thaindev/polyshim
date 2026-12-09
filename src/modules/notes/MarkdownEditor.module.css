@@ -316,6 +316,11 @@
   text-decoration-thickness: 2px;
 }
 
+/* ⌘ held: a link is to open (⌘-click), not to edit. */
+.content[data-meta-held] :global(.ProseMirror) a {
+  cursor: pointer;
+}
+
 .content :global(.ProseMirror) hr {
   margin: 1.5em 0;
   border: none;

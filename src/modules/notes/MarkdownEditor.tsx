@@ -50,6 +50,7 @@ import {
   X,
 } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { canOpen, openLink } from "../../shared/lib/openLink";
 import type { Typography } from "../../shared/ui/code/CodeEditor";
 import { BLOCK_LANGUAGES, lowlight } from "./codeBlockLanguages";
 import styles from "./MarkdownEditor.module.css";
@@ -423,6 +424,11 @@ function LinkBar(props: { editor: Editor; href: string; onClose: () => void }) {
       <button type="button" className={styles.findText} title="Link the selection (↵)" onClick={apply}>
         Apply
       </button>
+      {canOpen(href) && (
+        <button type="button" className={styles.findText} title="Open in your browser (or ⌘-click the link)" onClick={() => openLink(href)}>
+          Open
+        </button>
+      )}
       {props.href && (
         <button
           type="button"
@@ -486,6 +492,20 @@ export default function MarkdownEditor(props: {
   const [find, setFind] = useState<string | null>(null);
   // The link bar's address while it is open.
   const [link, setLink] = useState<string | null>(null);
+  // ⌘ held: links show the hand, as ⌘-click opens them (a plain click is for editing).
+  const [metaHeld, setMetaHeld] = useState(false);
+  useEffect(() => {
+    const follow = (e: { metaKey: boolean }) => setMetaHeld(e.metaKey);
+    const release = () => setMetaHeld(false);
+    window.addEventListener("keydown", follow);
+    window.addEventListener("keyup", follow);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", follow);
+      window.removeEventListener("keyup", follow);
+      window.removeEventListener("blur", release);
+    };
+  }, []);
   const edited = useRef(false);
   const [reformats, setReformats] = useState(false);
   const findInput = useRef<HTMLInputElement>(null);
@@ -496,6 +516,14 @@ export default function MarkdownEditor(props: {
     contentType: "markdown",
     editorProps: {
       attributes: { "aria-label": props.label, spellcheck: "false" },
+      // ⌘-click opens a link in the default browser; a plain click puts the cursor in it, to edit.
+      handleClick: (_view, _pos, event) => {
+        if (!event.metaKey) return false;
+        const link = (event.target as HTMLElement).closest("a[href]");
+        if (!link || !openLink(link.getAttribute("href")!)) return false;
+        event.preventDefault();
+        return true;
+      },
       handleKeyDown: (view, event) => {
         if (!event.metaKey || event.ctrlKey || event.altKey) return false;
         const key = event.key.toLowerCase();
@@ -595,6 +623,9 @@ export default function MarkdownEditor(props: {
       <EditorContent
         editor={editor}
         className={styles.content}
+        data-meta-held={metaHeld || undefined}
+        // ⌘ pressed while the window was elsewhere: known at the next move.
+        onMouseMove={(e) => setMetaHeld(e.metaKey)}
         style={{ fontFamily: font === "mono" ? "var(--mono)" : "var(--font)", fontSize: `${size}px`, lineHeight }}
       />
     </div>
