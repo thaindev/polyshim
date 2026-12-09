@@ -23,6 +23,7 @@ import {
   isLargeInput,
   sameRequest,
 } from "./model/form";
+import { invisible } from "./model/invisible";
 import { repairJson, unwrapStringified } from "./model/repair";
 import styles from "./Json.module.css";
 
@@ -231,6 +232,8 @@ function ErrorView(props: { error: ToolError | JsonError; input: string; onJump:
   // No position: the query is what's wrong, not the JSON; nothing to fix in it.
   const queryError = isJsonError(error) && error.line === 0;
   const context = at ? errorContext(input, at.line, at.column) : null;
+  // Looks like a line break or a space, so the message alone wouldn't say what's wrong.
+  const odd = invisible(context?.char);
   // Large inputs: only offered when the input isn't many megabytes (each is a pass over all of it).
   const small = input.length < 5_000_000;
   const unwrapped = useMemo(() => (small && !queryError ? unwrapStringified(input) : null), [input, small, queryError]);
@@ -241,6 +244,12 @@ function ErrorView(props: { error: ToolError | JsonError; input: string; onJump:
       <p className={styles.errorMessage}>
         <CircleX size={14} aria-hidden /> {error.message}
       </p>
+      {odd && (
+        <p className={styles.fixes}>
+          The character there is {odd.code} ({odd.name}, shown as •): it looks like {odd.replacement === "\n" ? "a line break" : odd.replacement === " " ? "a space" : "nothing"}, but JSON doesn't allow it
+          between values.
+        </p>
+      )}
       {at && context && (
         <pre className={styles.context} aria-label="Where the error is">
           <span className={styles.lineNo}>{at.line} │ </span>

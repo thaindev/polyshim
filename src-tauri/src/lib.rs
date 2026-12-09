@@ -26,6 +26,7 @@ pub fn run() {
         .on_menu_event(|app, event| quit::on_menu(app, event.id().as_ref()))
         .setup(|app| {
             measure::mark_setup_done();
+            maximize_on_first_launch(app.handle());
             show_window_as_fallback(app.handle().clone());
             Ok(())
         })
@@ -50,6 +51,20 @@ pub fn run() {
         .build(context)
         .expect("error while building tauri application")
         .run(quit::on_run);
+}
+
+/// With no window state saved yet (the first launch), the main window opens maximized;
+/// after that the window-state plugin opens it as it was left.
+fn maximize_on_first_launch(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let saved = app
+        .path()
+        .app_config_dir()
+        .map(|dir| dir.join(tauri_plugin_window_state::DEFAULT_FILENAME).exists())
+        .unwrap_or(true);
+    if !saved && let Some(window) = app.get_webview_window("main") {
+        let _ = window.maximize();
+    }
 }
 
 /// The main window starts hidden and the frontend shows it once painted (see

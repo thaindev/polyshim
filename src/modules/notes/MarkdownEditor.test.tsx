@@ -168,6 +168,23 @@ describe("MarkdownEditor", () => {
     expect(copied(0, editor.state.doc.content.size)).toBe("#\tScreen\tWaits on\n1\tTry Service\tBE\n2\tDetail\tFE");
   });
 
+  it("takes lines pasted in as a paragraph each, so a quote put on one takes that line", async () => {
+    const { doc, onChange } = open("start");
+    await waitFor(() => expect(doc()).toHaveTextContent("start"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    });
+    const data = { getData: (type: string) => (type === "text/plain" ? "\n#: 1\n     Đang trùng: x\n     Ở đâu: y" : "") };
+    fireEvent.paste(doc(), { clipboardData: data });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("start\n\n#: 1\n\nĐang trùng: x\n\nỞ đâu: y"));
+    act(() => {
+      editor.commands.setTextSelection(editor.state.doc.content.size - 3);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Quote" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("start\n\n#: 1\n\nĐang trùng: x\n\n> Ở đâu: y"));
+  });
+
   it("keeps a table pasted in as Markdown", async () => {
     const { doc, onChange } = open("x");
     await waitFor(() => expect(doc()).toHaveTextContent("x"));

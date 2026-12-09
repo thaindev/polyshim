@@ -188,8 +188,16 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 8px 16px 24px;
+  padding: 20px 16px 32px;
+  color: var(--prose);
+}
+
+.content :global(.ProseMirror) :is(strong, h1, h2, h3, th) {
   color: var(--text);
+}
+
+.content :global(.ProseMirror) li::marker {
+  color: var(--muted);
 }
 
 .content :global(.ProseMirror) {
@@ -198,7 +206,7 @@
 }
 
 .content :global(.ProseMirror) > * + * {
-  margin-top: 0.5em;
+  margin-top: 0.75em;
 }
 
 .content :global(.ProseMirror) p {
@@ -208,21 +216,27 @@
 .content :global(.ProseMirror) h1,
 .content :global(.ProseMirror) h2,
 .content :global(.ProseMirror) h3 {
-  margin: 0.8em 0 0.2em;
+  margin: 1.4em 0 0.3em;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
+/* Clearly above the text: a title, sections under a rule, then subsections. */
 .content :global(.ProseMirror) h1 {
-  font-size: 1.6em;
+  font-size: 1.9em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .content :global(.ProseMirror) h2 {
-  font-size: 1.35em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.45em;
+  letter-spacing: -0.005em;
 }
 
 .content :global(.ProseMirror) h3 {
-  font-size: 1.15em;
+  font-size: 1.2em;
 }
 
 .content :global(.ProseMirror) > :first-child {
@@ -272,27 +286,38 @@
   text-decoration: line-through;
 }
 
+/* A callout: the accent's bar on its soft tint, read as the text is, not dimmed. */
 .content :global(.ProseMirror) blockquote {
-  margin: 0.25em 0;
-  padding-left: 12px;
-  border-left: 3px solid var(--border);
-  color: var(--muted);
+  margin: 0.5em 0;
+  padding: 0.5em 1em;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--accent-soft);
 }
 
+/* Text on a box, not a color: the orange is for links. */
 .content :global(.ProseMirror) code {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--hover);
-  color: var(--code-string);
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--text);
   font-family: var(--mono);
-  font-size: 0.92em;
+  font-size: 0.88em;
 }
 
 .content :global(.ProseMirror) a {
   color: var(--accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.content :global(.ProseMirror) a:hover {
+  text-decoration-thickness: 2px;
 }
 
 .content :global(.ProseMirror) hr {
+  margin: 1.5em 0;
   border: none;
   border-top: 1px solid var(--border);
 }
@@ -307,16 +332,18 @@
 
 /* A code block: a box, its language and Copy above the code. */
 .codeBlock {
-  margin: 0.5em 0;
+  margin: 0.75em 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--hover);
+  background: var(--code-bg);
 }
 
 .codeHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 8px 0;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
   font-family: var(--font);
   font-size: var(--fs-xs);
 }
@@ -338,7 +365,7 @@
 
 .codeBlock pre {
   margin: 0;
-  padding: 4px 12px 8px;
+  padding: 10px 14px;
   overflow-x: auto;
   font-family: var(--mono);
   font-size: 0.92em;
@@ -349,6 +376,7 @@
 .content :global(.ProseMirror) .codeBlock pre code {
   display: block;
   padding: 0;
+  border: none;
   border-radius: 0;
   background: none;
   color: var(--text);
@@ -405,7 +433,7 @@
 .content :global(.ProseMirror) td {
   position: relative;
   min-width: 3em;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   vertical-align: top;
   /* A column's alignment (:---:) is the cell's own style. */
@@ -413,7 +441,7 @@
 }
 
 .content :global(.ProseMirror) th {
-  background: var(--hover);
+  background: var(--code-bg);
   font-weight: 600;
 }
 
@@ -497,4 +525,18 @@
 /* The link bar's address: wider than find's. */
 .linkInput {
   max-width: 360px;
+}
+
+/* The note in a centered column ~80 characters wide, as Jira or Notion keep it: a line across a
+   wide window is hard to follow. A grid, so the column is the note's own 80ch (a heading's bigger
+   ch would make it wider). */
+.content :global(.ProseMirror) {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 80ch) 1fr;
+  align-content: start;
+}
+
+.content :global(.ProseMirror) > * {
+  grid-column: 2;
+  min-width: 0;
 }

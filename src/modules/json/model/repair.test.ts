@@ -9,6 +9,14 @@ const fixed = (input: string) => {
 const parses = (text: string) => expect(() => JSON.parse(text)).not.toThrow();
 
 describe("repairJson", () => {
+  it("turns invisible characters between values into what they look like, and leaves strings alone", () => {
+    const [ls, nbsp, zwsp] = [0x2028, 0xa0, 0x200b].map((c) => String.fromCharCode(c));
+    const r = fixed(`{\n  "a": "x${ls}y",${ls}  "b":${nbsp}1,${ls}${zwsp}"c": 2\n}`);
+    expect(r.text).toBe(`{\n  "a": "x${ls}y",\n  "b": 1,\n"c": 2\n}`);
+    parses(r.text);
+    expect(r.fixes).toEqual(["Changed 2 U+2028 line separators to line breaks", "Changed a U+00A0 non-breaking space to a space", "Removed a U+200B zero-width space"]);
+  });
+
   it("fixes what JavaScript objects and config files have", () => {
     const r = fixed(`// settings
 {

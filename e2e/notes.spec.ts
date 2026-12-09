@@ -229,13 +229,13 @@ test("writes a Markdown note as a document, as Jira does: Markdown typed turns i
   await doc.getByRole("checkbox").first().click();
   await expect(doc.getByRole("checkbox").first()).toBeChecked();
 
-  // A proportional font, sized from the text settings.
+  // A proportional font, sized from the text settings (a step larger than code: 12 + 3 by default).
   expect(await doc.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("apple-system");
   await tool.getByRole("button", { name: "Text settings" }).click();
   const panel = tool.getByRole("group", { name: "Text settings" });
   await panel.getByRole("button", { name: "Larger" }).click();
   await panel.getByRole("button", { name: "Larger" }).click();
-  await expect.poll(() => doc.locator("p").first().evaluate((el) => getComputedStyle(el).fontSize)).toBe("14px");
+  await expect.poll(() => doc.locator("p").first().evaluate((el) => getComputedStyle(el).fontSize)).toBe("17px");
   await page.keyboard.press("Escape");
   for (const theme of ["Light", "Dark"]) {
     await page.getByRole("radio", { name: theme }).click();
@@ -283,6 +283,28 @@ test("Markdown pasted into a Markdown note comes in formatted; a code block copi
   // The language menu changes the block's language.
   await tool.getByRole("combobox", { name: "Code block language" }).selectOption("bash");
   await expect(tool.getByRole("combobox", { name: "Code block language" })).toHaveValue("bash");
+});
+
+test("lines pasted into a Markdown note are a paragraph each: a quote on one takes that line", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Markdown" }).click();
+  const doc = tool.getByLabel("Note text");
+  await doc.click();
+  await doc.evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, "#: 1\n     Đang trùng: useServiceFilter\n     Ở đâu: Packages/hooks");
+  await expect(doc.locator(":scope > p")).toHaveText(["#: 1", "Đang trùng: useServiceFilter", "Ở đâu: Packages/hooks"]);
+  await doc.getByText("Ở đâu").click();
+  await page.keyboard.press("Meta+Shift+b");
+  await expect(doc.locator("blockquote")).toHaveText("Ở đâu: Packages/hooks");
+  // (and the empty line TipTap keeps after a quote at the end, to write on)
+  await expect(doc.locator(":scope > p").filter({ hasText: /\S/ })).toHaveText(["#: 1", "Đang trùng: useServiceFilter"]);
 });
 
 test("a Markdown note keeps tables and images pasted in; a table grows from its tools, Tab goes cell to cell", async ({ page }) => {

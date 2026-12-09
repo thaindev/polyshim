@@ -11,6 +11,9 @@
   --sidebar: light-dark(#f4f5f8, #22252d);
   --border: light-dark(#e2e5eb, #333743);
   --text: light-dark(#1e2533, #e8ecf4);
+  /* Long text read as a document (a Markdown note): in dark, softer than --text (~11:1, not ~15:1),
+     which glares in paragraphs; bold and headings keep --text, so they stand out. */
+  --prose: light-dark(#1e2533, #c9d0dc);
   /* ≥4.5:1 on the page, fields, hover fills and accent-soft, in both themes. */
   --muted: light-dark(#58616f, #a1a9bb);
   /* Logo orange for icons, borders and focus rings (≥3:1 on bg and sidebar). */
@@ -39,6 +42,8 @@
   --code-string: light-dark(#a3360c, #ff9f7a);
   --code-number: light-dark(#1a7f37, #7ee787);
   --code-keyword: light-dark(#8250df, #d2a8ff);
+  /* Code in a document (a Markdown note's code blocks, inline code, table heads): a solid box. */
+  --code-bg: light-dark(#f0f2f6, #262a33);
   --code-active-line: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 4%));
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;

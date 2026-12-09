@@ -151,6 +151,18 @@ describe("JsonView", () => {
     expect(screen.getByLabelText("JSON input")).toHaveAttribute("data-jump", "2:18");
   });
 
+  it("names an invisible character where the error is, and Fix replaces it", async () => {
+    const ls = String.fromCharCode(0x2028);
+    format.mockRejectedValueOnce({ code: "invalidJson", message: "line 2, column 19: key must be a string", line: 2, column: 19 });
+    render(<JsonView />);
+    await paste(`{\n  "status": false,${ls}  "city": "Riyadh"\n}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The character there is U+2028 (line separator, shown as •): it looks like a line break");
+    expect(screen.getByLabelText("Where the error is")).toHaveTextContent('"status": false,• "city"');
+    expect(screen.getByLabelText("What Fix changes")).toHaveTextContent("Changed a U+2028 line separator to a line break");
+    await userEvent.click(screen.getByRole("button", { name: /Fix & format/ }));
+    expect(screen.getByLabelText("JSON input")).toHaveValue('{\n  "status": false,\n  "city": "Riyadh"\n}');
+  });
+
   it("fixes almost-JSON on request, says what changed, and reverts", async () => {
     format.mockRejectedValueOnce({ code: "invalidJson", message: "line 1, column 2: key must be a string", line: 1, column: 2 });
     render(<JsonView />);

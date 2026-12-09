@@ -53,6 +53,7 @@ import type { Typography } from "../../shared/ui/code/CodeEditor";
 import { BLOCK_LANGUAGES, lowlight } from "./codeBlockLanguages";
 import styles from "./MarkdownEditor.module.css";
 import { findState, goTo, MarkdownFind, replaceAll, replaceCurrent, setQuery } from "./markdownFind";
+import { linesAsParagraphs } from "./model/pastedLines";
 
 /** A code block: its language (a menu) and a Copy button above the code. */
 function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
@@ -479,13 +480,15 @@ export default function MarkdownEditor(props: {
       },
       // Copied text is the text as read (Raw view copies Markdown). Rich apps get ProseMirror's HTML too.
       clipboardTextSerializer: (slice) => trimEnd(plainText(slice.content)),
-      // Plain text pasted in is read as Markdown (a pasted "# title" is a heading), but not in
-      // a code block, nor what was copied from a note (ProseMirror's own HTML keeps its form).
+      // Plain text pasted in is read as Markdown (a pasted "# title" is a heading), a line a
+      // paragraph (`linesAsParagraphs`); not in a code block, nor what was copied from a note
+      // (ProseMirror's own HTML keeps its form).
       handlePaste: (view, event) => {
         const text = event.clipboardData?.getData("text/plain");
         const html = event.clipboardData?.getData("text/html") ?? "";
-        if (!text || html.includes("data-pm-slice") || view.state.selection.$from.parent.type.spec.code) return false;
-        editorRef.current?.commands.insertContent(text, { contentType: "markdown" });
+        const editor = editorRef.current;
+        if (!text || !editor?.markdown || html.includes("data-pm-slice") || view.state.selection.$from.parent.type.spec.code) return false;
+        editor.commands.insertContent(linesAsParagraphs(editor.markdown.parse(text)));
         return true;
       },
     },

@@ -43,8 +43,14 @@ export function withSize(size: number): number {
   return Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(size)));
 }
 
+/** How much larger a Markdown note is than the size set: it is read as a document, not scanned as code. */
+export const MARKDOWN_EXTRA_SIZE = 3;
+
 /** What the editor is given for a note in `language`. */
 export function typographyFor(style: TextStyle, language: NoteLanguage): Typography {
-  const font = style.font === "auto" ? (language === "markdown" ? "sans" : "mono") : style.font;
-  return { font, size: style.size, lineHeight: style.spacing === "relaxed" ? 1.8 : 1.5 };
+  const markdown = language === "markdown";
+  const font = style.font === "auto" ? (markdown ? "sans" : "mono") : style.font;
+  const relaxed = style.spacing === "relaxed";
+  if (markdown) return { font, size: style.size + MARKDOWN_EXTRA_SIZE, lineHeight: relaxed ? 1.9 : 1.65 };
+  return { font, size: style.size, lineHeight: relaxed ? 1.8 : 1.5 };
 }

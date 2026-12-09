@@ -41,8 +41,13 @@ describe("large input", () => {
 
 describe("errorContext", () => {
   it("shows the line with the error and where it is", () => {
-    expect(errorContext('{\n  "a": 1,\n}', 3, 1)).toEqual({ text: "}", caret: 0 });
-    expect(errorContext('{\n  "roles": ["a",],\n}', 2, 18)).toEqual({ text: '  "roles": ["a",],', caret: 17 });
+    expect(errorContext('{\n  "a": 1,\n}', 3, 1)).toEqual({ text: "}", caret: 0, char: "}" });
+    expect(errorContext('{\n  "roles": ["a",],\n}', 2, 18)).toEqual({ text: '  "roles": ["a",],', caret: 17, char: "," });
+  });
+
+  it("shows invisible characters as •, and gives the one at the column", () => {
+    const ls = String.fromCharCode(0x2028);
+    expect(errorContext(`{\n  "a": 1,${ls}  "b": 2\n}`, 2, 10)).toEqual({ text: '  "a": 1,•  "b": 2', caret: 9, char: ls });
   });
 
   it("cuts long lines around the column", () => {

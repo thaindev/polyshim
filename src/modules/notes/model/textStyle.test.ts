@@ -19,9 +19,9 @@ describe("text style", () => {
     expect(withSize(13.4)).toBe(13);
   });
 
-  it("writes Markdown in a proportional font unless a font is picked", () => {
-    expect(typographyFor(DEFAULT_TEXT_STYLE, "markdown")).toEqual({ font: "sans", size: 12, lineHeight: 1.5 });
-    expect(typographyFor(DEFAULT_TEXT_STYLE, "json").font).toBe("mono");
-    expect(typographyFor({ font: "mono", size: 14, spacing: "relaxed" }, "markdown")).toEqual({ font: "mono", size: 14, lineHeight: 1.8 });
+  it("writes Markdown in a proportional font unless a font is picked, a step larger and more spaced", () => {
+    expect(typographyFor(DEFAULT_TEXT_STYLE, "markdown")).toEqual({ font: "sans", size: 15, lineHeight: 1.65 });
+    expect(typographyFor(DEFAULT_TEXT_STYLE, "json")).toEqual({ font: "mono", size: 12, lineHeight: 1.5 });
+    expect(typographyFor({ font: "mono", size: 14, spacing: "relaxed" }, "markdown")).toEqual({ font: "mono", size: 17, lineHeight: 1.9 });
   });
 });

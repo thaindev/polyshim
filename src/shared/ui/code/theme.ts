@@ -28,6 +28,7 @@ export const editorTheme = EditorView.theme({
   ".cm-foldPlaceholder": { backgroundColor: "var(--hover)", border: "none", color: "var(--muted)" },
   ".cm-placeholder": { color: "var(--muted)" },
   ".cm-errorLine": { backgroundColor: "var(--err-bg)" },
+  ".cm-specialChar": { color: "var(--err)" },
 
   // Find panel (⌘F): the panel itself is SearchPanel.tsx; this is its container and the matches.
   ".cm-panels": { backgroundColor: "transparent", color: "var(--text)" },

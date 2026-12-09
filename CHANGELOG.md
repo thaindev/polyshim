@@ -6,6 +6,18 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+### Added
+
+- **JSON**: characters that look like a line break, a space or nothing but that JSON doesn't take (U+2028 line separator, non-breaking and zero-width spaces …), as text copied from a web page or a chat can hold, are found for you: the editors show them as a red •, with their code in the tooltip; when one is where the JSON fails, the error says which it is; and **Fix & format** turns them into the line break or space they look like (inside strings they stay, as JSON allows).
+
+### Changed
+
+- **Notes**: a Markdown note reads easier: it is a centered column about 80 characters wide, as in Jira or Notion; its text is a step larger than the size set for notes (15 px by default) and more spaced; headings stand out (sections over a rule); links are the only orange text; code, code blocks and table heads sit on a box; quotes are a callout on an orange bar. In the dark theme its text is a little softer than bold and headings.
+
+### Fixed
+
+- **Notes**: lines pasted into a Markdown note are now a paragraph each, as Google Docs or Notion paste them, so Quote, Code block or a list put on one line takes that line only (before, it took every line pasted with it). Pasted lines lose their indent, which Markdown would read as code when the note is opened again.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

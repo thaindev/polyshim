@@ -566,18 +566,18 @@ describe("NotesView", () => {
     localStorage.removeItem("polyshim:notes:text");
     await open([note("a", "# Title")]);
     const typography = () => JSON.parse(editor().dataset.typography!);
-    // Markdown: a proportional font, until one is picked.
-    expect(typography()).toEqual({ font: "sans", size: 12, lineHeight: 1.5 });
+    // Markdown: a proportional font, until one is picked, a step larger than the size set (12).
+    expect(typography()).toEqual({ font: "sans", size: 15, lineHeight: 1.65 });
     await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
     const panel = screen.getByRole("group", { name: "Text settings" });
     await userEvent.click(within(panel).getByRole("radio", { name: "Mono" }));
     await userEvent.click(within(panel).getByRole("button", { name: "Larger" }));
     await userEvent.click(within(panel).getByRole("radio", { name: "Relaxed" }));
-    expect(typography()).toEqual({ font: "mono", size: 13, lineHeight: 1.8 });
+    expect(typography()).toEqual({ font: "mono", size: 16, lineHeight: 1.9 });
     fireEvent.keyDown(window, { key: "=", metaKey: true });
-    expect(typography().size).toBe(14);
+    expect(typography().size).toBe(17);
     fireEvent.keyDown(window, { key: "0", metaKey: true });
-    expect(typography().size).toBe(12);
+    expect(typography().size).toBe(15);
     expect(JSON.parse(localStorage.getItem("polyshim:notes:text")!)).toEqual({ font: "mono", size: 12, spacing: "relaxed" });
     // Closed by a click elsewhere.
     await userEvent.click(editor());

@@ -11,6 +11,7 @@ import {
   highlightActiveLine,
   type DecorationSet,
   highlightActiveLineGutter,
+  highlightSpecialChars,
   keymap,
   lineNumbers,
   MatchDecorator,
@@ -140,6 +141,9 @@ export function CodeEditor(props: CodeEditorProps) {
     const extensions: Extension[] = [
       props.gutters === false ? [] : [lineNumbers(), foldGutter(), highlightActiveLineGutter()],
       bracketMatching(),
+      // Characters that look like a line break, a space or nothing (U+2028, U+00A0, U+200B …) show
+      // as a dot, their code in its tooltip: pasted from a web page or a chat, they break JSON unseen.
+      highlightSpecialChars({ addSpecialChars: /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/ }),
       syntaxHighlighting(highlightStyle),
       editorTheme,
       wrapCompartment.current.of(props.wrap === false ? [] : EditorView.lineWrapping),

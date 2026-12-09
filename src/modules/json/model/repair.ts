@@ -3,6 +3,8 @@
 // True/None …). Text-level, token by token, so strings and numbers are copied
 // exactly: the formatter then keeps every digit as usual.
 
+import { type Invisible, invisible } from "./invisible";
+
 export interface Repair {
   text: string;
   /** What was changed, for the user to see. */
@@ -16,6 +18,8 @@ const LITERALS: Record<string, string> = { True: "true", False: "false", None: "
 /** The repaired text and what was fixed; null when there is nothing this can fix. */
 export function repairJson(input: string): Repair | null {
   const counts: Record<Count, number> = { comments: 0, trailingCommas: 0, singleQuotes: 0, keys: 0, literals: 0, missingCommas: 0, lineBreaks: 0, assignment: 0 };
+  /** Invisible characters between values (U+2028 …), by code. */
+  const invisibles = new Map<string, Invisible & { count: number }>();
   let src = input.replace(/^﻿/, "");
 
   // Comments before the value go first, so what follows them can be looked at.
@@ -51,7 +55,15 @@ export function repairJson(input: string): Repair | null {
   while (i < src.length) {
     const c = src[i];
     const rest = src.slice(i);
-    if (/\s/.test(c)) {
+    const odd = invisible(c);
+    if (odd) {
+      // Outside strings only: inside one, JSON takes them as they are.
+      out += odd.replacement;
+      const seen = invisibles.get(odd.code);
+      if (seen) seen.count++;
+      else invisibles.set(odd.code, { ...odd, count: 1 });
+      i++;
+    } else if (/\s/.test(c)) {
       out += c;
       i++;
     } else if (rest.startsWith("//") || c === "#") {
@@ -140,6 +152,11 @@ export function repairJson(input: string): Repair | null {
   n("keys", "Put quotes around a key", "Put quotes around # keys");
   n("literals", "Changed True / False / None / undefined to JSON", "Changed # True / False / None / undefined to JSON");
   n("missingCommas", "Added a missing comma", "Added # missing commas");
+  for (const { code, name, replacement, count } of invisibles.values()) {
+    const what = count === 1 ? `a ${code} ${name}` : `${count} ${code} ${name}s`;
+    const to = { "\n": count === 1 ? "a line break" : "line breaks", " ": count === 1 ? "a space" : "spaces", "": "" }[replacement];
+    fixes.push(to ? `Changed ${what} to ${to}` : `Removed ${what}`);
+  }
   n("lineBreaks", "Escaped a line break inside a string", "Escaped # line breaks inside strings");
   return fixes.length ? { text: out, fixes } : null;
 }
