@@ -254,10 +254,10 @@ describe("NotesView", () => {
     await waitFor(() => expect(lastSaved().map((n) => n.text).sort()).toEqual(["between", "old"]));
   });
 
-  it("names a note after its first line, and renames it", async () => {
-    await open([note("a", '{\n  "a": 1\n}'), note("b", "\nno first line", { updated: Date.now() - 1000 })]);
+  it("names a note after its first line that says something, and renames it", async () => {
+    await open([note("a", '{\n  "a": 1\n}'), note("b", "\n{\n}", { updated: Date.now() - 1000 })]);
     const title = screen.getByLabelText("Note title") as HTMLInputElement;
-    expect(title.value).toBe("{");
+    expect(title.value).toBe('"a": 1');
     fireEvent.change(title, { target: { value: "Gateway config" } });
     expect(titles()[0]).toBe("Gateway config");
     // The name stays when the text changes.

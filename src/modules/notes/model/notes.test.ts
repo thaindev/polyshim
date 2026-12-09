@@ -5,10 +5,13 @@ const DAY = 24 * 60 * 60 * 1000;
 const note = (patch: Partial<Note>): Note => ({ ...newNote("x", 0), ...patch });
 
 describe("titleOf", () => {
-  it("is the first line, empty when that line is, or the name given", () => {
+  it("is the first line that says something (a letter or a digit), or the name given", () => {
     expect(titleOf({ text: "  token abc \nmore" })).toBe("token abc");
-    expect(titleOf({ text: '{\n  "a": 1\n}' })).toBe("{");
-    expect(titleOf({ text: "\nsecond line" })).toBe("");
+    // Brackets, rules and blank lines say nothing, whatever the note holds.
+    expect(titleOf({ text: '{\n  "a": 1\n}' })).toBe('"a": 1');
+    expect(titleOf({ text: "\nsecond line" })).toBe("second line");
+    expect(titleOf({ text: "---\n|---|---|\n[\n  42" })).toBe("42");
+    expect(titleOf({ text: "{\n}" })).toBe("");
     expect(titleOf({ text: "first\nsecond", title: "Gateway config" })).toBe("Gateway config");
     expect(titleOf({ text: "first", title: "" })).toBe("");
   });
@@ -51,8 +54,11 @@ describe("readable", () => {
 });
 
 describe("previewOf", () => {
-  it("is the first non-blank line the title doesn't show", () => {
+  it("is the next line that says something, after the one the title shows", () => {
     expect(previewOf({ text: "title\n\n   \n  body \nmore" })).toBe("body");
+    expect(previewOf({ text: '{\n  "openapi": "3.0.1",\n  "info": {\n    "title": "Admin"' })).toBe('"info": {');
+    expect(previewOf({ text: "{\n  [\n  ]\n}\nend", title: "Named" })).toBe("end");
+    expect(previewOf({ text: "# Plan\n\n---\n\n| a | b |\n|---|---|" })).toBe("| a | b |");
     expect(previewOf({ text: "only line" })).toBe("");
     expect(previewOf({ text: "first\nsecond", title: "Named" })).toBe("first");
     expect(previewOf({ text: "a\n" + "x".repeat(10_000) })).toHaveLength(120);

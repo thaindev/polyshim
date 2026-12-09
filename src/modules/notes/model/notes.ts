@@ -38,7 +38,23 @@ export function keep(notes: Note[], text: string, now = Date.now()): { notes: No
 
 /** The name given to the note, or else its first line (empty when that line is). */
 export function titleOf(note: Pick<Note, "text" | "title">): string {
-  return note.title ?? note.text.split("\n", 1)[0].trim();
+  return note.title ?? lineFrom(note.text, 0)?.line ?? "";
+}
+
+/** A line that says something has a letter or a digit: {, ], ---, |---|---| and blank lines don't. */
+const SAYS = /[\p{L}\p{N}]/u;
+
+/** The first line from `start` that says something, trimmed (and cut), and where the next line starts. Read line by line: a note can be megabytes. */
+function lineFrom(text: string, start: number): { line: string; next: number } | null {
+  while (start < text.length) {
+    const end = text.indexOf("\n", start);
+    const stop = end < 0 ? text.length : end;
+    // Leading spaces count towards the cut: an indented line still shows.
+    const line = text.slice(start, Math.min(stop, start + 4 * PREVIEW_MAX)).trim();
+    if (SAYS.test(line)) return { line, next: stop + 1 };
+    start = stop + 1;
+  }
+  return null;
 }
 
 /** Markdown's marks at a line's start: a heading's #, a task's - [ ], a list's -, a quote's >. */
@@ -84,21 +100,10 @@ export function shownPreview(note: Pick<Note, "text" | "title" | "language">): s
 /** Longest preview kept: the list cuts it to its width anyway. */
 const PREVIEW_MAX = 120;
 
-/** The line shown under the title in the list: the first non-blank line the title doesn't already show. */
+/** The line shown under the title in the list: the next that says something, after the one the title shows. */
 export function previewOf(note: Pick<Note, "text" | "title">): string {
-  const { text } = note;
-  // Read line by line, not split: a note can be megabytes.
-  let start = note.title === undefined ? text.indexOf("\n") + 1 : 0;
-  if (note.title === undefined && start === 0) return "";
-  while (start < text.length) {
-    const end = text.indexOf("\n", start);
-    // Leading spaces count towards the cut: an indented line still shows.
-    const line = text.slice(start, Math.min(end < 0 ? text.length : end, start + 4 * PREVIEW_MAX)).trim();
-    if (line) return line.slice(0, PREVIEW_MAX);
-    if (end < 0) break;
-    start = end + 1;
-  }
-  return "";
+  const start = note.title === undefined ? (lineFrom(note.text, 0)?.next ?? note.text.length) : 0;
+  return lineFrom(note.text, start)?.line.slice(0, PREVIEW_MAX) ?? "";
 }
 
 /**
