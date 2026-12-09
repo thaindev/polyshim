@@ -6,6 +6,10 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+### Changed
+
+- **Encode / Decode**: URL's modes are named by what you encode: **Whole URL** (keeps `: / ? & =`), **One value** (encodes them too) and **Form value** (space as `+`). Beside the mode, a line says what it is for, with JavaScript's name for it (`encodeURI`, `encodeURIComponent`).
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

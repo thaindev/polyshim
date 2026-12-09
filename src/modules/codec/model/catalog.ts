@@ -40,11 +40,19 @@ export const HEX_SEPARATORS: readonly Option<HexSeparator>[] = [
   { value: "space", label: "Space" },
 ];
 
+/** Named by what is encoded; JavaScript's names are in `URL_MODE_HINTS`. */
 export const URL_MODES: readonly Option<UrlMode>[] = [
-  { value: "component", label: "Component (encodeURIComponent)" },
-  { value: "form", label: "Form (space as +)" },
-  { value: "full", label: "Full URL (encodeURI)" },
+  { value: "component", label: "One value (encodes : / ? & = too)" },
+  { value: "form", label: "Form value (space as +)" },
+  { value: "full", label: "Whole URL (keeps : / ? & =)" },
 ];
+
+/** Shown beside the mode: what it is for, and its name in JavaScript or the spec. */
+export const URL_MODE_HINTS: Record<UrlMode, string> = {
+  component: "A value inside a URL, e.g. after redirect_uri= · encodeURIComponent",
+  form: "What HTML forms send; + is a space · x-www-form-urlencoded",
+  full: "A whole URL made valid (spaces, accents) · encodeURI",
+};
 
 export const HTML_MODES: readonly Option<HtmlMode>[] = [
   { value: "special", label: "Special characters only" },

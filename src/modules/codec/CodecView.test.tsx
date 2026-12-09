@@ -105,6 +105,11 @@ describe("CodecView", () => {
     render(<CodecView />);
     await userEvent.click(format("URL"));
     expect(screen.getByLabelText("URL mode")).toHaveValue("component");
+    // Named by what is encoded; what it is for, and JavaScript's name, beside it.
+    expect(screen.getByRole("option", { name: "One value (encodes : / ? & = too)" })).toBeInTheDocument();
+    expect(screen.getByText(/after redirect_uri= · encodeURIComponent/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("URL mode"), "full");
+    expect(screen.getByText(/A whole URL made valid .* · encodeURI$/)).toBeInTheDocument();
     await userEvent.click(format("Binary"));
     expect(screen.queryByText("Options")).not.toBeInTheDocument();
   });

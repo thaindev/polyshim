@@ -9,6 +9,7 @@ import {
   HEX_SEPARATORS,
   HTML_MODES,
   URL_MODES,
+  URL_MODE_HINTS,
   formatInfo,
 } from "../model/catalog";
 import { type CodecForm, type FormatChoice, detected, effectiveFormat, hasOptions } from "../model/form";
@@ -107,7 +108,12 @@ function FormatOptions({ form, update }: { form: CodecForm; update: Update }) {
         </>
       );
     case "url":
-      return <Select label="URL mode" options={URL_MODES} value={form.urlMode} onChange={(urlMode) => update({ urlMode })} />;
+      return (
+        <>
+          <Select label="URL mode" options={URL_MODES} value={form.urlMode} onChange={(urlMode) => update({ urlMode })} />
+          <Hint>{URL_MODE_HINTS[form.urlMode]}</Hint>
+        </>
+      );
     case "html":
       return (
         <Select label="HTML mode" options={HTML_MODES} value={form.htmlMode} onChange={(htmlMode) => update({ htmlMode })} />
