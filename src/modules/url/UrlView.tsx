@@ -3,7 +3,7 @@ import { useState } from "react";
 import { sendToTool, useReceive } from "../../shared/lib/handoff";
 import { fromBulk, toBulk } from "../../shared/lib/bulk";
 import { Banner, Button, CopyIconButton, SearchField, TextArea, TextInput, ToolHeader } from "../../shared/ui";
-import { ClearButton } from "../../shared/ui/IoPanes";
+import { ClearButton, SaveToNotesButton } from "../../shared/ui/IoPanes";
 import { GrowField, useAutoHeight } from "../../shared/ui/GrowField";
 import { FieldGrid, FieldRow, StatusBar, StatusText, ToolBody } from "../../shared/ui/layout";
 import { META } from "./meta";
@@ -74,6 +74,7 @@ export default function UrlView() {
               value={input}
               onValueChange={setInput}
             />
+            <SaveToNotesButton text={input.trim()} />
             <ClearButton
               onClear={() => {
                 setInput("");
@@ -107,6 +108,7 @@ export default function UrlView() {
                 <div className={styles.value}>
                   <code>{output}</code>
                   <CopyIconButton label="URL" value={output} />
+                  <SaveToNotesButton text={output} />
                 </div>
               </section>
             )}

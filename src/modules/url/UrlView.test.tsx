@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import UrlView from "./UrlView";
-import { onSendToTool, sendToTool } from "../../shared/lib/handoff";
+import { onSendToTool, sendToTool, useReceive } from "../../shared/lib/handoff";
 
 const URL_IN = "https://sso.example.com/auth?client_id=web&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb%3Fx%3D1#access_token=abc&expires_in=300";
 const paste = (text: string) => fireEvent.change(screen.getByLabelText("URL to parse"), { target: { value: text } });
@@ -186,6 +186,29 @@ describe("UrlView", () => {
     paste("https://ann:pw@a.com/");
     expect(parts().getByLabelText("Username")).toHaveValue("ann");
     expect(parts().getByLabelText("Fragment")).toHaveValue("");
+  });
+
+  it("saves the URL to Notes, and the rebuilt one from its card", async () => {
+    const sent: string[] = [];
+    function Notes() {
+      useReceive("notes", (text) => sent.push(text));
+      return null;
+    }
+    render(
+      <>
+        <UrlView />
+        <Notes />
+      </>,
+    );
+    const save = () => screen.getAllByRole("button", { name: "Save to Notes" });
+    expect(save()[0]).toBeDisabled();
+    paste("https://a.com/p?x=1");
+    await userEvent.click(save()[0]);
+    const x = screen.getByLabelText("Query value 1");
+    await userEvent.clear(x);
+    await userEvent.type(x, "2");
+    await userEvent.click(within(screen.getByRole("region", { name: "Result URL" })).getByRole("button", { name: "Save to Notes" }));
+    expect(sent).toEqual(["https://a.com/p?x=1", "https://a.com/p?x=2"]);
   });
 
   it("takes a URL opened from Notes; Back returns to the one that was here", async () => {
