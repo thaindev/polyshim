@@ -185,6 +185,41 @@ describe("MarkdownEditor", () => {
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("start\n\n#: 1\n\nĐang trùng: x\n\n> Ở đâu: y"));
   });
 
+  it("reads a long paragraph quickly (a big JSON switched to Markdown), the same as a short one", async () => {
+    const { doc } = open("x");
+    await waitFor(() => expect(doc()).toHaveTextContent("x"));
+    const editor = (doc() as HTMLElement & { editor: Editor }).editor;
+    // Marks, entities and HTML read as before.
+    expect(editor.markdown!.parse('a **b** `c` &amp; d_e <b>f</b> "g" <u>h</u> www.example.com me@example.com')).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "a " },
+            { type: "text", text: "b", marks: [{ type: "bold" }] },
+            { type: "text", text: " " },
+            { type: "text", text: "c", marks: [{ type: "code" }] },
+            { type: "text", text: ' & d_e ' },
+            { type: "text", text: "f", marks: [{ type: "bold" }] },
+            { type: "text", text: ' "g" ' },
+            { type: "text", text: "h", marks: [{ type: "underline" }] },
+            { type: "text", text: " " },
+            { type: "text", text: "www.example.com", marks: [{ type: "link", attrs: expect.objectContaining({ href: "http://www.example.com" }) }] },
+            { type: "text", text: " " },
+            { type: "text", text: "me@example.com", marks: [{ type: "link", attrs: expect.objectContaining({ href: "mailto:me@example.com" }) }] },
+          ],
+        },
+      ],
+    });
+    // ~500 KB in one paragraph, read by marked in tens of thousands of pieces (it took seconds).
+    const big = Array.from({ length: 10000 }, (_, i) => `  "key_${i}": "value <${i}> & *more*",`).join("\n");
+    const start = performance.now();
+    const read = editor.markdown!.parse(big);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(read.content).toHaveLength(1);
+  });
+
   it("keeps a table pasted in as Markdown", async () => {
     const { doc, onChange } = open("x");
     await waitFor(() => expect(doc()).toHaveTextContent("x"));

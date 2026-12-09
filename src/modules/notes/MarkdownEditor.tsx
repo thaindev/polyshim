@@ -22,6 +22,7 @@ import {
 } from "@tiptap/react";
 import type { Fragment } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
+import Underline from "@tiptap/extension-underline";
 import {
   BetweenHorizontalEnd,
   BetweenHorizontalStart,
@@ -95,6 +96,30 @@ function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
 }
 
 /**
+ * marked reads a paragraph's text with rules that match at its start (`^…`), tried at every piece.
+ * WebKit's regex engine, when one fails, also tries every later position: each try reads the rest
+ * of the text, quadratic, and a 240 KB JSON switched to Markdown froze the app. Sticky (`y`), from
+ * position 0, a rule matches what `^` says and stops there. marked is one, shared by every editor.
+ */
+class AtStart extends RegExp {
+  exec(text: string) {
+    this.lastIndex = 0;
+    return super.exec(text);
+  }
+}
+const anchored = new WeakSet<object>();
+function anchorInlineRules(editor: Editor) {
+  type Marked = { Lexer: { rules: { inline: Record<string, Record<string, unknown>> } } };
+  const marked = (editor.markdown as unknown as { markedInstance: Marked }).markedInstance;
+  if (anchored.has(marked)) return;
+  anchored.add(marked);
+  for (const rules of Object.values(marked.Lexer.rules.inline))
+    for (const [name, rule] of Object.entries(rules))
+      if (rule instanceof RegExp && !(rule instanceof AtStart) && rule.source.startsWith("^") && !/[gmy]/.test(rule.flags))
+        rules[name] = new AtStart(rule.source, rule.flags + "y");
+}
+
+/**
  * TipTap writes every &, < and > in text as &amp;, &lt;, &gt;, so a saved "A & B" reads "A &amp; B"
  * in Text mode and in the list. Only what Markdown would read otherwise is written so: & before an
  * entity's name (&amp;lt;), < before a tag (&lt;b>), > starting a text (a quote). Code is as written.
@@ -119,7 +144,13 @@ function writeCharactersAsThey(editor: Editor) {
 
 const EXTENSIONS = [
   // Links aren't followed on click: the app's window would go to them.
-  StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
+  StarterKit.configure({ codeBlock: false, link: { openOnClick: false }, underline: false }),
+  // Its Markdown tokenizer looked for <u> by lowercasing the rest of the text at every piece marked
+  // reads: quadratic, a 240 KB JSON switched to Markdown froze the app. marked's text already stops
+  // at every <, where the tokenizer is tried, so it needs no look-ahead.
+  Underline.extend({
+    markdownTokenizer: { ...Underline.config.markdownTokenizer!, start: () => -1 },
+  }),
   // Tab / ⇧Tab indent in a code block (2 spaces, as in a Code note); elsewhere Tab is as before.
   CodeBlockLowlight.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) }).configure({ lowlight, enableTabIndentation: true, tabSize: 2 }),
   TaskList,
@@ -144,6 +175,7 @@ const EXTENSIONS = [
     onBeforeCreate(event) {
       this.parent?.(event);
       writeCharactersAsThey(this.editor);
+      anchorInlineRules(this.editor);
     },
   }),
   MarkdownFind,

@@ -647,3 +647,34 @@ test("the sidebar collapses to icons and the list hides, leaving the note the ro
   await expect(page.getByRole("button", { name: "Search tools" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a long JSON note switches to Markdown without freezing the app", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const mode = tool.getByRole("radiogroup", { name: "Mode" });
+  // The Markdown editor loaded first: what's timed is reading the note, not loading the code.
+  await tool.getByLabel("Note text").fill("warm up");
+  await mode.getByRole("radio", { name: "Markdown" }).click();
+  await expect(tool.locator(".ProseMirror")).toBeVisible();
+  await page.keyboard.press("Meta+n");
+  // ~240 KB, one paragraph to Markdown (no blank line), with [ ] and @ as a spec has them.
+  const paths = Object.fromEntries(
+    Array.from({ length: 1000 }, (_, i) => [`/items${i}/{id}`, { get: { tags: [`t${i % 9}`], summary: `Item ${i} <b>of</b> owner@example.com`, responses: { "200": { description: "OK" } } } }]),
+  );
+  const text = JSON.stringify({ swagger: "2.0", info: { title: "Big", version: "1" }, paths }, null, 2);
+  await tool.getByLabel("Note text").click();
+  await tool.locator(".cm-content").evaluate((el, data) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", data);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+  await mode.getByRole("radio", { name: "Text" }).click();
+  // Timed around the click too: the page is busy until the note shows, and the click waits.
+  const start = Date.now();
+  await mode.getByRole("radio", { name: "Markdown" }).click();
+  await expect(tool.locator(".ProseMirror")).toContainText("/items999/{id}");
+  // It took ~8 s (WebKit's regexes reading the rest of the text at every piece); now under 1.
+  expect(Date.now() - start).toBeLessThan(3000);
+});

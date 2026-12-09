@@ -16,6 +16,7 @@ The release workflow copies the section of the version being released into its G
 
 ### Fixed
 
+- **Notes**: switching a long note to Markdown (a whole Swagger JSON, say) no longer freezes the app: it took seconds, minutes for a megabyte, and now about as long as showing it.
 - **Notes**: lines pasted into a Markdown note are now a paragraph each, as Google Docs or Notion paste them, so Quote, Code block or a list put on one line takes that line only (before, it took every line pasted with it). Pasted lines lose their indent, which Markdown would read as code when the note is opened again.
 
 ## [0.3.0] - 2026-12-07
