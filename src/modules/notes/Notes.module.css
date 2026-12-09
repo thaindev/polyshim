@@ -65,12 +65,13 @@
   list-style: none;
 }
 
+/* Read as Apple Notes reads: a bold title over the time (as bright as text) and a grey preview. */
 .item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -93,8 +94,8 @@
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
+  font-weight: 600;
 }
 
 .itemTitle span {
@@ -115,12 +116,17 @@
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
 .itemTime {
   flex-shrink: 0;
+  color: var(--text);
+}
+
+.itemTime::after {
+  color: var(--muted);
 }
 
 .itemTime:not(:last-child)::after {
@@ -136,8 +142,7 @@
   font-family: var(--mono);
 }
 
-/* A Markdown note's title and preview read as text. */
-.itemTitle.prose,
+/* A Markdown note's preview reads as text (a code or plain note's is fixed-width, as written). */
 .itemPreview.prose {
   font-family: var(--font);
 }

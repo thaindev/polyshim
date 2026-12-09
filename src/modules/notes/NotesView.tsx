@@ -829,7 +829,7 @@ function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: numb
   const left = daysLeft(note, now);
   return (
     <button type="button" data-id={note.id} className={styles.item} aria-current={current || undefined} onClick={onOpen}>
-      <span className={[styles.itemTitle, markdown && styles.prose].filter(Boolean).join(" ")}>
+      <span className={styles.itemTitle}>
         {note.pinned && <Pin size={10} fill="currentColor" className={styles.pinned} aria-label="Pinned" />}
         <span className={title ? undefined : styles.untitled}>{title ? <Marked text={title} query={query} /> : "Untitled"}</span>
       </span>

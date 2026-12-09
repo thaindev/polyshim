@@ -8,6 +8,7 @@ The release workflow copies the section of the version being released into its G
 
 ### Changed
 
+- **Notes**: the list reads more clearly, as Apple Notes' does: each note's title is bold and a little larger, its time as bright as the text, and only the preview grey.
 - **Encode / Decode**: URL's modes are named by what you encode: **Whole URL** (keeps `: / ? & =`), **One value** (encodes them too) and **Form value** (space as `+`). Beside the mode, a line says what it is for, with JavaScript's name for it (`encodeURI`, `encodeURIComponent`).
 
 ## [0.4.0] - 2026-12-09
