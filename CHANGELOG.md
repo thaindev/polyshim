@@ -6,6 +6,8 @@ The release workflow copies the section of the version being released into its G
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Added
 
 - **Notes**: a **Trash**. A deleted note goes there instead of being gone: open it from **Trash** (with its count) at the top of the list, to read a note, **Restore** it as it was (pinned, named, its mode) or **Delete forever**. Notes are deleted for good 7 days after going in, when Polyshim starts; **Empty Trash** (confirmed first) deletes them all now. A note set to expire (⏱) now goes to the Trash too, so it can still be brought back. Saving text from another tool that is in the Trash brings that note back rather than keeping it twice. Notes in the Trash stay out of the count, search and ⌘P.
