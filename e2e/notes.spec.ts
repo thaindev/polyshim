@@ -764,3 +764,36 @@ test("a link shows the hand only while ⌘ is held (⌘-click opens it; a click 
   await page.keyboard.up("Meta");
   await expect.poll(cursor).not.toBe("pointer");
 });
+
+test("a deleted note goes to the Trash, survives a reload there read only, and comes back as it was", async ({ page }) => {
+  await page.addInitScript({ path: "e2e/tauri-mock.js" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  const tool = page.locator("[data-tool=notes]");
+  const list = tool.getByRole("list", { name: "Saved notes" });
+
+  await tool.getByLabel("Note text").fill("Old token\nabc");
+  await tool.getByRole("button", { name: "Pin", exact: true }).click();
+  await tool.getByRole("button", { name: "New note" }).click();
+  await tool.getByLabel("Note text").fill("Keep me");
+  await list.getByRole("button", { name: /Old token/ }).focus();
+  await page.keyboard.press("Backspace");
+  await expect(list.getByRole("button")).toHaveCount(1);
+  await expect(tool.getByRole("status")).toContainText("Saved");
+
+  await page.reload();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
+  await tool.getByRole("button", { name: "Trash, 1 note" }).click();
+  await expect(list.getByRole("button", { name: /Old token/ })).toContainText("7d left");
+  // Read only: typing changes nothing.
+  await tool.getByLabel("Note text").click();
+  await page.keyboard.type("x");
+  await expect(tool.getByLabel("Note text")).toHaveText("Old tokenabc");
+  await page.screenshot({ path: "test-results/notes-trash.png" });
+
+  await tool.getByRole("button", { name: "Restore" }).click();
+  await expect(list.getByRole("button")).toHaveCount(2);
+  await expect(tool.getByLabel("Note title")).toHaveValue("Old token");
+  await expect(list.getByRole("button").first()).toContainText("Old token");
+  await expect(list.getByLabel("Pinned")).toHaveCount(1);
+});

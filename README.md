@@ -33,7 +33,7 @@ A *shim* is the thin piece that makes two things fit. Polyshim is a set of them,
 
 | Group | Tool | What it does |
 | --- | --- | --- |
-| **Workspace** | Notes | Your notes, in plain text, Markdown (shown as a document) or code: saved as you type, searchable, pinned ones on top; old unpinned notes can be deleted after 7 days if you turn that on |
+| **Workspace** | Notes | Your notes, in plain text, Markdown (shown as a document) or code: saved as you type, searchable, pinned ones on top; deleted notes stay 7 days in the Trash, to be restored |
 | **Crypto** | Encryption | AES (GCM, CBC, CTR, ECB) and ChaCha20 encrypt / decrypt; CryptoJS / OpenSSL and Node.js formats built in; PBKDF2, scrypt, Argon2id |
 | | Hash | MD5, SHA-1, SHA-2, SHA-3 digests and HMACs of text or files of any size; check a pasted checksum line |
 | | JWT | Decode, verify (HS, RS, PS, ES, EdDSA with a secret, PEM, JWK or JWKS) and re-sign tokens |

@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowUpRight,
   ChevronDown,
   ClipboardPaste,
@@ -7,6 +8,7 @@ import {
   PanelLeftOpen,
   Pin,
   Plus,
+  RotateCcw,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -40,8 +42,13 @@ import {
   TARGET_LABEL,
   daysLeft,
   deserialize,
-  dropExpired,
   editedAgo,
+  inTrash,
+  moveToTrash,
+  restoreFromTrash,
+  tidyAtStart,
+  TRASH_DAYS,
+  trashDaysLeft,
   keep,
   languageOf,
   lineCount,
@@ -125,11 +132,16 @@ export default function NotesView() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [save, setSave] = useState<Save>("saved");
-  const [expired, setExpired] = useState(0);
+  // What the start did: notes set to expire moved to the Trash, and notes deleted from it for good.
+  const [tidied, setTidied] = useState({ expired: 0, purged: 0 });
+  // The Trash shown in the list's place; and Empty Trash asked to be confirmed.
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   // The notes before the last delete, to undo it.
-  const [undo, setUndo] = useState<{ notes: Note[]; message: string } | null>(null);
+  // The notes before the last delete, to undo it, and the note deleted (opened again by Undo).
+  const [undo, setUndo] = useState<{ notes: Note[]; message: string; id?: string } | null>(null);
   // Why a button or key did nothing (the clipboard, ⇧⌘P where it doesn't apply); gone with the next edit.
   const [hint, setHint] = useState<string | null>(null);
   const [wrap, setWrap] = useState(() => loadSwitch(WRAP_KEY));
@@ -153,12 +165,18 @@ export default function NotesView() {
   const active = useIsActiveTool();
 
   const selected = notes.find((n) => n.id === selectedId) ?? null;
+  // Notes in the Trash are kept with the others (and saved), shown only in the Trash.
+  const live = notes.filter((n) => !inTrash(n));
+  const trashed = notes.filter(inTrash);
+  const selectedInTrash = selected !== null && inTrash(selected);
   // The open note keeps its place in the list while it is edited (it would jump to the top on
   // every key); it moves up once left. Cleared to move it up now (the same text kept again).
   const held = useRef<{ id: string; at: number } | null>(null);
   if (selected && held.current?.id !== selected.id) held.current = { id: selected.id, at: selected.updated };
   const editedAt = (n: Note) => (n.id === held.current?.id ? held.current.at : n.updated);
-  const shown = search(sorted(notes, editedAt), query);
+  // The Trash: the latest deleted first.
+  const shown = trashOpen ? search([...trashed].sort((a, b) => b.deleted! - a.deleted!), query) : search(sorted(live, editedAt), query);
+  const listed = trashOpen ? trashed : live;
   const target = selected ? targetOf(selected.text) : null;
 
   // The editor starts afresh for each note opened, so ⌘Z can't undo into another note's text;
@@ -192,12 +210,12 @@ export default function NotesView() {
         const migrated = loadSwitch(OLD_EXPIRE_KEY, false);
         const base = migrated ? saved.map((n) => (n.pinned || n.expires ? n : { ...n, expires: true as const })) : saved;
         forgetSwitch(OLD_EXPIRE_KEY);
-        const kept = dropExpired(base);
+        const kept = tidyAtStart(base);
         const received = takeIncoming(kept.notes);
-        setExpired(kept.dropped);
+        setTidied({ expired: kept.expired, purged: kept.purged });
         setLoad({ state: "ready" });
-        // Expired notes are gone from the file too; received ones are new to it.
-        if (migrated || kept.dropped || received) dirty.current = true;
+        // What the start moved or deleted is saved so; received notes are new to the file.
+        if (migrated || kept.expired || kept.purged || received) dirty.current = true;
         return;
       }
       // Kept aside rather than saved over, so a new file can start.
@@ -217,7 +235,7 @@ export default function NotesView() {
   /** Shows `base` plus what arrived while loading, opening the newest; how many arrived. */
   const takeIncoming = (base: Note[]) => {
     let list = base;
-    let id = sorted(base)[0]?.id ?? null;
+    let id = sorted(base.filter((n) => !inTrash(n)))[0]?.id ?? null;
     const texts = incoming.current.splice(0);
     for (const text of texts) ({ notes: list, id } = keep(list, text));
     setNotes(list);
@@ -231,6 +249,8 @@ export default function NotesView() {
     change(kept.notes);
     setSelectedId(kept.id);
     setQuery("");
+    // Shown among the notes (taken out of the Trash, if it was there).
+    setTrashOpen(false);
   };
   useReceive("notes", (text) => {
     if (load.state === "loading") incoming.current.push(text);
@@ -395,6 +415,7 @@ export default function NotesView() {
   };
 
   const startNew = () => {
+    setTrashOpen(false);
     select(null);
     setQuery("");
     focusEditor();
@@ -450,6 +471,8 @@ export default function NotesView() {
 
 
   const toggleList = () => {
+    // The Trash is shown in the list: hidden with it.
+    if (listShown && trashOpen) toggleTrash();
     setListShown(!listShown);
     saveSwitch(LIST_KEY, !listShown);
   };
@@ -506,24 +529,68 @@ export default function NotesView() {
       }),
     );
 
-  /** Deletes the note and opens the one after it in the list (or before); that one's id. */
-  const remove = (note: Note) => {
+  /** The note after `note` in the list (or before), to open once it has gone from the list. */
+  const nextAfter = (note: Note) => {
     const order = shown.map((n) => n.id);
     const i = order.indexOf(note.id);
-    const next = order[i + 1] ?? order[i - 1] ?? null;
-    change(
-      notes.filter((n) => n.id !== note.id),
-      true,
-    );
-    setUndo({ notes, message: "Note deleted" });
+    return order[i + 1] ?? order[i - 1] ?? null;
+  };
+
+  /**
+   * Deletes the note: into the Trash, or (in the Trash) for good; ⌘Z or Undo brings it back. Opens
+   * the next one in the list; that one's id.
+   */
+  const remove = (note: Note) => {
+    const next = nextAfter(note);
+    change(inTrash(note) ? notes.filter((n) => n.id !== note.id) : moveToTrash(notes, note.id), true);
+    setUndo({ notes, message: inTrash(note) ? "Deleted for good" : "Moved to the Trash", id: note.id });
     if (note.id === selectedId) setSelectedId(next);
     return next;
+  };
+
+  /** Back among the notes, as it was, and opened there. */
+  const restoreNote = (note: Note) => {
+    change(restoreFromTrash(notes, note.id));
+    setTrashOpen(false);
+    setConfirmEmpty(false);
+    setQuery("");
+    setSelectedId(note.id);
+  };
+
+  const emptyTrash = () => {
+    change(live, true);
+    setUndo({ notes, message: `Deleted ${trashed.length} note${trashed.length === 1 ? "" : "s"} for good` });
+    setConfirmEmpty(false);
+    setSelectedId(null);
+  };
+
+  // The Trash emptied (its last note restored or deleted): back to the notes, rather than an empty
+  // list beside a blank note that would be written outside the Trash.
+  useEffect(() => {
+    if (!trashOpen || trashed.length) return;
+    setTrashOpen(false);
+    setConfirmEmpty(false);
+    setQuery("");
+    setSelectedId((id) => (live.some((n) => n.id === id) ? id : (sorted(live)[0]?.id ?? null)));
+  }, [trashOpen, trashed.length]);
+
+  /** Shows the Trash in the list's place, or the notes again; opens the first of them. */
+  const toggleTrash = () => {
+    const open = !trashOpen;
+    setTrashOpen(open);
+    setConfirmEmpty(false);
+    setQuery("");
+    const first = open ? [...trashed].sort((a, b) => b.deleted! - a.deleted!)[0] : sorted(live)[0];
+    select(first?.id ?? null);
   };
 
   const restore = () => {
     if (!undo) return;
     change(undo.notes);
-    if (!selected) setSelectedId(sorted(undo.notes)[0]?.id ?? null);
+    if (undo.id) {
+      setTrashOpen(inTrash(undo.notes.find((n) => n.id === undo.id)!));
+      setSelectedId(undo.id);
+    }
   };
 
   // ⌘N new note, ⇧⌘V paste as a note, ⇧⌘P the note's commands, ⌘P open a note, ⌘F search (Quick
@@ -553,12 +620,12 @@ export default function NotesView() {
       // Where they don't apply, ⇧⌘P says how to get them (it isn't ⌘P's Quick Open).
       if (mode === "code" || (mode === "text" && editor.current?.hasSelection())) openPalette();
       else setHint(COMMANDS_HINT[mode]);
-    } else if (key === "p" && notes.length) setQuickOpen(true);
+    } else if (key === "p" && live.length) setQuickOpen(true);
     else if (key === "v" && e.shiftKey) void pasteNew();
     else if (key === "f" && !e.shiftKey && listShown && searchBox.current) {
       searchBox.current.focus();
       searchBox.current.select();
-    } else if (key === "f" && !e.shiftKey && !listShown && notes.length) setQuickOpen(true);
+    } else if (key === "f" && !e.shiftKey && !listShown && live.length) setQuickOpen(true);
     else if (key === "z" && !e.shiftKey && undo && !isTextField(document.activeElement)) restore();
     else return;
     e.preventDefault();
@@ -610,17 +677,48 @@ export default function NotesView() {
           {listShown && (
           <Pane
             label="Notes"
-            title={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
+            title={trashOpen ? `Trash · ${trashed.length}` : `${live.length} note${live.length === 1 ? "" : "s"}`}
             actions={
               <>
+                {trashOpen && trashed.length > 0 && (
+                  <button type="button" className={styles.emptyTrash} onClick={() => setConfirmEmpty(true)}>
+                    Empty Trash
+                  </button>
+                )}
+                {(trashOpen || trashed.length > 0) && (
+                  <button
+                    type="button"
+                    className={styles.trashButton}
+                    aria-label={trashOpen ? "Back to the notes" : `Trash, ${trashed.length} note${trashed.length === 1 ? "" : "s"}`}
+                    aria-pressed={trashOpen}
+                    title={trashOpen ? "Back to the notes" : `Trash: deleted notes, kept ${TRASH_DAYS} days`}
+                    onClick={toggleTrash}
+                  >
+                    {/* Words, not a bin: the note's Delete is a bin, beside it. */}
+                    {trashOpen ? <ArrowLeft size={14} aria-hidden /> : <>Trash <span className={styles.trashCount}>{trashed.length}</span></>}
+                  </button>
+                )}
                 <button type="button" className={styles.iconButton} aria-label="Hide the notes list" title="Hide the notes list: ⌘P still opens a note (⌥⌘B)" onClick={toggleList}>
                   <PanelLeftClose size={14} aria-hidden />
                 </button>
               </>
             }
           >
-            {notes.length > 0 && (
-              <SearchField ref={searchBox} className={styles.search} label="Search notes" placeholder="Search notes" shortcut="⌘F" value={query} onValueChange={onQuery} onKeyDown={onSearchKey} />
+            {confirmEmpty && (
+              <div className={styles.confirm} role="alertdialog" aria-label="Empty Trash">
+                <span>
+                  Delete {trashed.length} note{trashed.length === 1 ? "" : "s"} for good?
+                </span>
+                <button type="button" className={styles.danger} onClick={emptyTrash} autoFocus>
+                  Delete
+                </button>
+                <button type="button" className={styles.link} onClick={() => setConfirmEmpty(false)}>
+                  Cancel
+                </button>
+              </div>
+            )}
+            {listed.length > 0 && (
+              <SearchField ref={searchBox} className={styles.search} label={trashOpen ? "Search the Trash" : "Search notes"} placeholder={trashOpen ? "Search the Trash" : "Search notes"} shortcut="⌘F" value={query} onValueChange={onQuery} onKeyDown={onSearchKey} />
             )}
             <ul ref={list} className={styles.list} aria-label="Saved notes" onKeyDown={onListKey}>
               {shown.map((n) => (
@@ -629,8 +727,8 @@ export default function NotesView() {
                 </li>
               ))}
             </ul>
-            {load.state !== "loading" && notes.length === 0 && <p className={styles.empty}>Nothing saved yet. Type or paste in the editor.</p>}
-            {notes.length > 0 && shown.length === 0 && <p className={styles.empty}>No note has “{query.trim()}”.</p>}
+            {load.state !== "loading" && !trashOpen && live.length === 0 && <p className={styles.empty}>Nothing saved yet. Type or paste in the editor.</p>}
+            {listed.length > 0 && shown.length === 0 && <p className={styles.empty}>No note has “{query.trim()}”.</p>}
           </Pane>
           )}
 
@@ -645,11 +743,11 @@ export default function NotesView() {
                     type="button"
                     className={styles.showList}
                     aria-label="Show the notes list"
-                    title={`${notes.length} note${notes.length === 1 ? "" : "s"} · Show the list (⌥⌘B) · ⌘P opens a note`}
+                    title={`${live.length} note${live.length === 1 ? "" : "s"} · Show the list (⌥⌘B) · ⌘P opens a note`}
                     onClick={toggleList}
                   >
                     <PanelLeftOpen size={14} aria-hidden />
-                    {notes.length}
+                    {live.length}
                   </button>
                 )}
               <input
@@ -669,12 +767,23 @@ export default function NotesView() {
                     focusEditor();
                   }
                 }}
-                disabled={load.state === "loading"}
+                disabled={load.state === "loading" || selectedInTrash}
               />
               </>
             }
             actions={
-              selected && (
+              selected &&
+              (selectedInTrash ? (
+                <>
+                  <Button onClick={() => restoreNote(selected)} title="Back among the notes, as it was">
+                    <RotateCcw size={12} aria-hidden /> Restore
+                  </Button>
+                  <Button className={styles.dangerButton} onClick={() => remove(selected)} title={`Delete for good now (⌫ in the list); otherwise in ${trashDaysLeft(selected, now)} day${trashDaysLeft(selected, now) === 1 ? "" : "s"}`}>
+                    <Trash2 size={12} aria-hidden /> Delete forever
+                  </Button>
+                  <CopyButton text={selected.text} primary={false} />
+                </>
+              ) : (
                 <>
                   {target && (
                     <Button onClick={() => sendToTool(target, selected.text)} title={`Open this in ${TARGET_LABEL[target]}`}>
@@ -688,8 +797,8 @@ export default function NotesView() {
                     aria-pressed={selected.expires === true}
                     title={
                       selected.expires
-                        ? `Deleted in ${daysLeft(selected, now)} day${daysLeft(selected, now) === 1 ? "" : "s"} unless edited (each edit starts the ${KEEP_DAYS} days again). Click to keep it`
-                        : `Delete this note ${KEEP_DAYS} days after its last edit, when Polyshim starts`
+                        ? `Deleted in ${daysLeft(selected, now)} day${daysLeft(selected, now) === 1 ? "" : "s"} unless edited (each edit starts the ${KEEP_DAYS} days again), then kept ${TRASH_DAYS} days in the Trash. Click to keep it`
+                        : `Move this note to the Trash ${KEEP_DAYS} days after its last edit, when Polyshim starts`
                     }
                     onClick={() => toggleExpires(selected)}
                   >
@@ -711,11 +820,21 @@ export default function NotesView() {
                   {/* Not orange: New note is this screen's main button. */}
                   <CopyButton text={selected.text} primary={false} />
                 </>
-              )
+              ))
             }
           >
             {load.state !== "loading" &&
-              (language === "markdown" && !raw ? (
+              (selectedInTrash ? (
+                // Read only: restored first to be edited.
+                <CodeEditor
+                  key={editorKey.current.n}
+                  label="Note text"
+                  value={selected.text}
+                  language={language === "markdown" ? "text" : language}
+                  wrap={language === "markdown" || wrap}
+                  typography={typographyFor(textStyle, language === "markdown" ? "text" : language)}
+                />
+              ) : language === "markdown" && !raw ? (
                 <Suspense fallback={null}>
                   <MarkdownEditor
                     ref={markdownEditor}
@@ -751,7 +870,7 @@ export default function NotesView() {
                   typography={typographyFor(textStyle, language === "markdown" ? "text" : language)}
                 />
               ))}
-            {load.state !== "loading" && (
+            {load.state !== "loading" && !selectedInTrash && (
               <div className={styles.noteBar}>
                 <Segmented label="Mode" options={MODES} value={mode} onChange={setMode} />
                 {mode === "markdown" && <Segmented label="Markdown view" options={MARKDOWN_VIEWS} value={raw ? "raw" : "preview"} onChange={setMarkdownView} />}
@@ -792,7 +911,7 @@ export default function NotesView() {
         </div>
         </div>
       </ToolBody>
-      {quickOpen && <QuickOpen notes={sorted(notes, editedAt)} now={now} onOpen={openFromQuickOpen} onClose={() => setQuickOpen(false)} />}
+      {quickOpen && <QuickOpen notes={sorted(live, editedAt)} now={now} onOpen={openFromQuickOpen} onClose={() => setQuickOpen(false)} />}
       {palette && <CommandPalette selected={palette.selected} onRun={(c) => void runCommand(c)} onClose={() => setPalette(null)} />}
       <StatusBar>
         {undo && (
@@ -806,7 +925,16 @@ export default function NotesView() {
         <StatusText tone={typeof save === "object" ? "error" : undefined}>
           {typeof save === "object" ? `Not saved: ${save.error}` : load.state === "ready" ? (save === "saving" ? "Saving…" : "Saved") : load.state === "loading" ? "Loading…" : "Not saved"}
         </StatusText>
-        {expired > 0 && <StatusText>Deleted {expired} note{expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days</StatusText>}
+        {tidied.expired > 0 && (
+          <StatusText>
+            Moved {tidied.expired} note{tidied.expired === 1 ? "" : "s"} not edited for {KEEP_DAYS} days to the Trash
+          </StatusText>
+        )}
+        {tidied.purged > 0 && (
+          <StatusText>
+            Deleted {tidied.purged} note{tidied.purged === 1 ? "" : "s"} for good, {TRASH_DAYS} days in the Trash
+          </StatusText>
+        )}
         {selected && <StatusText>{sizeOf(selected.text)}</StatusText>}
       </StatusBar>
     </>
@@ -826,7 +954,7 @@ function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: numb
   // Searching: the line where the text is found, when the title doesn't show it.
   const preview = (query && matchLine(note, query)) || memo(previews, note, shownPreview);
   const markdown = note.language === "markdown";
-  const left = daysLeft(note, now);
+  const left = inTrash(note) ? trashDaysLeft(note, now) : daysLeft(note, now);
   return (
     <button type="button" data-id={note.id} className={styles.item} aria-current={current || undefined} onClick={onOpen}>
       <span className={styles.itemTitle}>
@@ -837,8 +965,11 @@ function NoteItem({ note, now, query, current, onOpen }: { note: Note; now: numb
       <span className={styles.itemLine}>
         <span className={styles.itemTime}>
           {editedAgo(note.updated, now)}
-          {note.expires && (
-            <span className={left <= EXPIRING_DAYS ? styles.expiring : undefined} title={`Deleted in ${left} day${left === 1 ? "" : "s"} unless edited`}>
+          {(note.expires || inTrash(note)) && (
+            <span
+              className={left <= EXPIRING_DAYS ? styles.expiring : undefined}
+              title={inTrash(note) ? `Deleted for good in ${left} day${left === 1 ? "" : "s"}` : `Moved to the Trash in ${left} day${left === 1 ? "" : "s"} unless edited`}
+            >
               {" "}
               · {left}d left
             </span>

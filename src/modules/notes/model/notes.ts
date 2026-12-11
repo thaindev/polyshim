@@ -14,12 +14,16 @@ export interface Note {
   title?: string;
   /** How the note is written and shown (its mode, and a code note's language): picked by the user, guessed once when pasted text starts it. */
   language: NoteLanguage;
-  /** Set (true) by the user on a note to delete it `KEEP_DAYS` after its last edit; notes are kept otherwise. */
+  /** Set (true) by the user on a note to move it to the Trash `KEEP_DAYS` after its last edit; notes are kept otherwise. */
   expires?: true;
+  /** When it was moved to the Trash (deleted): restorable until `TRASH_DAYS` later, then deleted for good. */
+  deleted?: number;
 }
 
-/** A note set to expire is deleted this long after its last edit. */
+/** A note set to expire is moved to the Trash this long after its last edit. */
 export const KEEP_DAYS = 7;
+/** A note in the Trash is deleted for good this long after it was put there. */
+export const TRASH_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 const VERSION = 1;
 
@@ -30,7 +34,8 @@ export function newNote(text: string, now = Date.now(), language: NoteLanguage =
 /** Adds `text` as a new note; text already kept is moved to the top instead of kept twice. */
 export function keep(notes: Note[], text: string, now = Date.now()): { notes: Note[]; id: string } {
   const same = notes.find((n) => n.text === text);
-  if (same) return { notes: notes.map((n) => (n === same ? { ...n, updated: now } : n)), id: same.id };
+  // In the Trash too: taken out of it.
+  if (same) return { notes: notes.map((n) => (n === same ? { ...withoutDeleted(n), updated: now } : n)), id: same.id };
   // Pasted or sent from a tool: its mode guessed, once.
   const note = newNote(text, now, languageOf(text));
   return { notes: [...notes, note], id: note.id };
@@ -141,10 +146,39 @@ export function daysLeft(note: Note, now = Date.now()): number {
   return Math.min(KEEP_DAYS, Math.max(1, Math.ceil((note.updated + KEEP_DAYS * DAY - now) / DAY)));
 }
 
-/** Drops the notes set to expire and not edited for `KEEP_DAYS`. */
-export function dropExpired(notes: Note[], now = Date.now()): { notes: Note[]; dropped: number } {
-  const kept = notes.filter((n) => !n.expires || now - n.updated < KEEP_DAYS * DAY);
-  return { notes: kept, dropped: notes.length - kept.length };
+export const inTrash = (note: Note): boolean => note.deleted !== undefined;
+
+const withoutDeleted = ({ deleted: _, ...note }: Note): Note => note;
+
+/** The note moved to the Trash, otherwise as it was (pinned, title, mode), to be restored so. */
+export function moveToTrash(notes: Note[], id: string, now = Date.now()): Note[] {
+  return notes.map((n) => (n.id === id ? { ...n, deleted: now } : n));
+}
+
+export function restoreFromTrash(notes: Note[], id: string): Note[] {
+  return notes.map((n) => (n.id === id ? withoutDeleted(n) : n));
+}
+
+/** Days left before a note in the Trash is deleted for good: 1 to `TRASH_DAYS`. */
+export function trashDaysLeft(note: Note, now = Date.now()): number {
+  return Math.min(TRASH_DAYS, Math.max(1, Math.ceil((note.deleted! + TRASH_DAYS * DAY - now) / DAY)));
+}
+
+/**
+ * At the start: deletes for good what has been in the Trash `TRASH_DAYS`, then moves the notes set
+ * to expire and not edited for `KEEP_DAYS` to the Trash (no longer set to expire: restored, one is
+ * an ordinary note).
+ */
+export function tidyAtStart(notes: Note[], now = Date.now()): { notes: Note[]; expired: number; purged: number } {
+  const kept = notes.filter((n) => !inTrash(n) || now - n.deleted! < TRASH_DAYS * DAY);
+  let expired = 0;
+  const tidied = kept.map((n) => {
+    if (!n.expires || inTrash(n) || now - n.updated < KEEP_DAYS * DAY) return n;
+    expired++;
+    const { expires: _, ...rest } = n;
+    return { ...rest, deleted: now };
+  });
+  return { notes: tidied, expired, purged: notes.length - kept.length };
 }
 
 /** Pinned first, then the most recently edited; `editedAt` can hold a note in place while it is being edited. */
@@ -169,12 +203,13 @@ export function deserialize(text: string): Note[] | null {
     if (!Array.isArray(data.notes)) return null;
     return data.notes.filter(
       (n): n is Note => typeof n?.id === "string" && typeof n.text === "string" && typeof n.updated === "number",
-    ).map(({ title, language, expires, ...n }) => ({
+    ).map(({ title, language, expires, deleted, ...n }) => ({
       ...n,
       created: typeof n.created === "number" ? n.created : n.updated,
       pinned: n.pinned === true,
       ...(typeof title === "string" && { title }),
       ...(expires === true && { expires }),
+      ...(typeof deleted === "number" && { deleted }),
       // Notes saved before modes (or with a language no longer offered): guessed once, then kept.
       language: isNoteLanguage(language) ? language : languageOf(n.text),
     }));

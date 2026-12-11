@@ -25,7 +25,7 @@ vi.mock("../../shared/ui/code/CodeEditor", async () => {
         },
       }));
       return (
-        <textarea ref={el} aria-label={p.label} data-language={p.language} data-highlight={p.highlight} data-wrap={String(p.wrap)} data-typography={JSON.stringify(p.typography)} value={p.value} onChange={(e) => p.onChange?.(e.target.value)} />
+        <textarea ref={el} aria-label={p.label} data-language={p.language} data-highlight={p.highlight} data-wrap={String(p.wrap)} data-typography={JSON.stringify(p.typography)} value={p.value} readOnly={!p.onChange} onChange={(e) => p.onChange?.(e.target.value)} />
       );
     },
   };
@@ -105,12 +105,20 @@ describe("NotesView", () => {
     await waitFor(() => expect(lastSaved().find((n) => n.id === "b")).not.toHaveProperty("expires"));
   });
 
-  it("drops the notes set to expire and not edited for 7 days when loading, and says so", async () => {
+  it("moves the notes set to expire and not edited for 7 days to the Trash when loading, and says so", async () => {
     await open([note("a", "old", { updated: Date.now() - 8 * DAY, expires: true }), note("b", "old, kept", { updated: Date.now() - 8 * DAY }), note("c", "fresh", { expires: true })]);
     expect(titles()).toHaveLength(2);
-    expect(screen.getByRole("status")).toHaveTextContent("Deleted 1 note not edited for 7 days");
+    expect(screen.getByRole("status")).toHaveTextContent("Moved 1 note not edited for 7 days to the Trash");
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(lastSaved().find((n) => n.id === "a")!.deleted).toBeTypeOf("number");
+  });
+
+  it("deletes for good, when loading, the notes 7 days in the Trash", async () => {
+    await open([note("a", "gone", { deleted: Date.now() - 7 * DAY }), note("b", "stays", { deleted: Date.now() - DAY }), note("c", "live")]);
+    expect(screen.getByRole("status")).toHaveTextContent("Deleted 1 note for good, 7 days in the Trash");
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(lastSaved().map((n) => n.id).sort()).toEqual(["b", "c"]);
+    expect(screen.getByRole("button", { name: "Trash, 1 note" })).toBeInTheDocument();
   });
 
   it("turns the old switch for every unpinned note into each one's own, once", async () => {
@@ -130,14 +138,68 @@ describe("NotesView", () => {
     expect(within(screen.getByRole("list", { name: "Saved notes" })).getByLabelText("Pinned")).toBeInTheDocument();
   });
 
-  it("deletes a note, and undoes it", async () => {
+  it("moves a deleted note to the Trash, and undoes it", async () => {
     await open([note("a", "first", { updated: 2 + Date.now() }), note("b", "second")]);
+    expect(screen.queryByRole("button", { name: /^Trash/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Delete note" }));
     expect(titles()).toHaveLength(1);
     expect(editor().value).toBe("second");
+    expect(screen.getByRole("status")).toHaveTextContent("Moved to the Trash");
+    // Still in the file, marked deleted.
+    await waitFor(() => expect(lastSaved().find((n) => n.id === "a")!.deleted).toBeTypeOf("number"));
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(titles()).toHaveLength(2);
-    await waitFor(() => expect(lastSaved()).toHaveLength(2));
+    expect(editor().value).toBe("first");
+    await waitFor(() => expect(lastSaved().find((n) => n.id === "a")).not.toHaveProperty("deleted"));
+  });
+
+  it("shows the Trash, read only, and restores a note from it as it was", async () => {
+    await open([note("a", "gone", { deleted: Date.now() - DAY, pinned: true }), note("b", "live")]);
+    await userEvent.click(screen.getByRole("button", { name: "Trash, 1 note" }));
+    expect(titles()).toEqual(["gone"]);
+    expect(editor().value).toBe("gone");
+    expect(editor()).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Note title")).toBeDisabled();
+    expect(screen.getByRole("button", { name: /gone/ })).toHaveTextContent("6d left");
+    expect(screen.queryByRole("radiogroup", { name: "Mode" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    // Back among the notes, on the note restored.
+    expect(titles()).toEqual(["gone", "live"]);
+    expect(editor().value).toBe("gone");
+    expect(editor()).not.toHaveAttribute("readonly");
+    // Nothing left in it: its button goes.
+    await waitFor(() => expect(lastSaved().find((n) => n.id === "a")).toEqual(expect.not.objectContaining({ deleted: expect.anything() })));
+    expect(lastSaved().find((n) => n.id === "a")!.pinned).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Trash/ })).toBeNull();
+  });
+
+  it("deletes a note for good from the Trash (undoable), and empties it once confirmed", async () => {
+    await open([note("a", "one", { deleted: Date.now() - DAY }), note("b", "two", { deleted: Date.now() - 2 * DAY }), note("c", "live")]);
+    await userEvent.click(screen.getByRole("button", { name: "Trash, 2 notes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete forever" }));
+    expect(titles()).toEqual(["two"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Deleted for good");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(titles()).toEqual(["one", "two"]);
+    await userEvent.click(screen.getByRole("button", { name: "Empty Trash" }));
+    // Nothing goes before it is confirmed.
+    expect(titles()).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Empty Trash" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Delete 2 notes for good?");
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    // Emptied: back to the notes, not a blank page in the Trash.
+    expect(titles()).toEqual(["live"]);
+    expect(editor().value).toBe("live");
+    await waitFor(() => expect(lastSaved().map((n) => n.id)).toEqual(["c"]));
+  });
+
+  it("takes text saved again from another tool out of the Trash", async () => {
+    await open([note("a", "spec", { deleted: Date.now() - DAY }), note("b", "live")]);
+    act(() => sendToTool("notes", "spec"));
+    await waitFor(() => expect(editor().value).toBe("spec"));
+    expect(titles()).toEqual(["spec", "live"]);
+    expect(screen.queryByRole("button", { name: /^Trash/ })).toBeNull();
   });
 
   it("shows when a note was edited, never in the future", async () => {

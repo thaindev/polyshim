@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Note, daysLeft, editedAgo, keep, deserialize, dropExpired, languageOf, languageForMode, lineCount, matchLine, modeOf, newNote, previewOf, readable, search, serialize, shownPreview, shownTitle, sorted, targetOf, titleOf } from "./notes";
+import { type Note, daysLeft, editedAgo, keep, deserialize, moveToTrash, restoreFromTrash, tidyAtStart, trashDaysLeft, languageOf, languageForMode, lineCount, matchLine, modeOf, newNote, previewOf, readable, search, serialize, shownPreview, shownTitle, sorted, targetOf, titleOf } from "./notes";
 
 const DAY = 24 * 60 * 60 * 1000;
 const note = (patch: Partial<Note>): Note => ({ ...newNote("x", 0), ...patch });
@@ -119,12 +119,14 @@ describe("lineCount", () => {
 });
 
 describe("expiry", () => {
-  it("drops the notes set to expire and not edited for 7 days, keeps the others", () => {
+  it("moves the notes set to expire and not edited for 7 days to the Trash, keeps the others", () => {
     const now = 30 * DAY;
     const notes = [note({ id: "old", updated: now - 7 * DAY, expires: true }), note({ id: "recent", updated: now - 6 * DAY, expires: true }), note({ id: "kept", updated: 0 })];
-    const kept = dropExpired(notes, now);
-    expect(kept.notes.map((n) => n.id)).toEqual(["recent", "kept"]);
-    expect(kept.dropped).toBe(1);
+    const tidied = tidyAtStart(notes, now);
+    expect(tidied.notes.map((n) => [n.id, n.deleted])).toEqual([["old", now], ["recent", undefined], ["kept", undefined]]);
+    // Restored, it is an ordinary note: not set to expire again at the next start.
+    expect(tidied.notes[0]).not.toHaveProperty("expires");
+    expect(tidied).toMatchObject({ expired: 1, purged: 0 });
   });
 
   it("counts the days left", () => {
@@ -132,6 +134,43 @@ describe("expiry", () => {
     expect(daysLeft(note({ updated: 0 }), 6.5 * DAY)).toBe(1);
     // Edited after the clock on screen last ticked.
     expect(daysLeft(note({ updated: DAY }), 0)).toBe(7);
+  });
+});
+
+describe("trash", () => {
+  it("moves a note to the Trash and back, as it was", () => {
+    const notes = [note({ id: "a", pinned: true, updated: 3 }), note({ id: "b" })];
+    const trashed = moveToTrash(notes, "a", 50);
+    expect(trashed.find((n) => n.id === "a")).toMatchObject({ deleted: 50, pinned: true, updated: 3 });
+    expect(trashed.find((n) => n.id === "b")).not.toHaveProperty("deleted");
+    expect(restoreFromTrash(trashed, "a")).toEqual(notes);
+  });
+
+  it("deletes for good what has been in the Trash 7 days, at the start; before the expired come in", () => {
+    const now = 30 * DAY;
+    const notes = [
+      note({ id: "gone", deleted: now - 7 * DAY }),
+      note({ id: "stays", deleted: now - 6 * DAY }),
+      note({ id: "expired", updated: now - 8 * DAY, expires: true }),
+      note({ id: "live" }),
+    ];
+    const tidied = tidyAtStart(notes, now);
+    expect(tidied.notes.map((n) => n.id)).toEqual(["stays", "expired", "live"]);
+    expect(tidied).toMatchObject({ expired: 1, purged: 1 });
+  });
+
+  it("counts the days left in the Trash", () => {
+    expect(trashDaysLeft(note({ deleted: 0 }), 0)).toBe(7);
+    expect(trashDaysLeft(note({ deleted: 0 }), 6.5 * DAY)).toBe(1);
+  });
+
+  it("takes text saved again out of the Trash, rather than keeping it twice", () => {
+    const notes = moveToTrash([note({ id: "a", text: "spec" })], "a", 5);
+    const kept = keep(notes, "spec", 9);
+    expect(kept.id).toBe("a");
+    expect(kept.notes).toHaveLength(1);
+    expect(kept.notes[0]).toMatchObject({ updated: 9 });
+    expect(kept.notes[0]).not.toHaveProperty("deleted");
   });
 });
 
@@ -153,8 +192,9 @@ describe("list", () => {
 
 describe("file", () => {
   it("reads back what it saves; nothing before the first save", () => {
-    const notes = [note({ id: "a", text: "x\ny", pinned: true }), note({ id: "b", title: "Named", expires: true })];
+    const notes = [note({ id: "a", text: "x\ny", pinned: true }), note({ id: "b", title: "Named", expires: true }), note({ id: "c", deleted: 42 })];
     expect(deserialize(serialize(notes))).toEqual(notes);
+    expect(deserialize(JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5, deleted: "yes" }] }))![0]).not.toHaveProperty("deleted");
     // Only a true one is kept.
     expect(deserialize(JSON.stringify({ notes: [{ id: "a", text: "t", updated: 5, expires: "yes" }] }))![0]).not.toHaveProperty("expires");
     expect(deserialize("")).toEqual([]);
