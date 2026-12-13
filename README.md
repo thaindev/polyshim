@@ -12,6 +12,8 @@ Decode a JWT, beautify JSON, turn a curl into code, hash a file: offline, withou
 [![Built with Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 [![Latest release](https://img.shields.io/github/v/release/thaindev/polyshim)](https://github.com/thaindev/polyshim/releases/latest)
 
+**[Website](https://thaindev.github.io/polyshim/)** · **[Download](https://github.com/thaindev/polyshim/releases/latest)**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
   <img src="docs/images/screenshot-light.png" alt="Polyshim: the JSON tool beautifying a pasted object" width="880">
