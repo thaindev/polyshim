@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polyshim: offline developer tools for macOS (JSON, JWT, Base64)</title>
+  <meta name="description" content="Free, offline developer tools for macOS: JSON formatter, JWT decoder, Base64, hashes, cURL to code, and notes. Open source; nothing leaves your Mac.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://thaindev.github.io/polyshim/">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1d23" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://thaindev.github.io/polyshim/">
+  <meta property="og:title" content="Polyshim: offline developer tools for macOS">
+  <meta property="og:description" content="JSON formatter, JWT decoder, Base64, hashes, cURL to code, and notes, in one small, fast macOS app. Offline and open source.">
+  <meta property="og:site_name" content="Polyshim">
+  <meta property="og:image" content="https://thaindev.github.io/polyshim/images/screenshot-light.png">
+  <meta property="og:image:width" content="2200">
+  <meta property="og:image:height" content="1440">
+  <meta property="og:image:alt" content="Polyshim on macOS: the JSON formatter beautifying a pasted object">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Lets search engines show it as an app (free, macOS). No version here: it would go stale. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Polyshim",
+    "description": "The everyday developer utilities, in one small, fast macOS app: offline, without pasting secrets into a website.",
+    "url": "https://thaindev.github.io/polyshim/",
+    "downloadUrl": "https://github.com/thaindev/polyshim/releases/latest",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS 12 or later",
+    "image": "https://thaindev.github.io/polyshim/images/screenshot-light.png",
+    "license": "https://opensource.org/licenses/MIT",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    /* Same colors as the app (src/styles/global.css), but set by a media query rather than
+       light-dark(), which Safari before 17.5 (still on some macOS 12 Macs) doesn't know. */
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --sidebar: #f6f7f9;
+      --border: #e2e5eb;
+      --text: #1e2533;
+      --muted: #58616f;
+      --accent: #c74419;
+      --accent-strong: #c74419;
+      --accent-text: #a93810;
+      --accent-soft: #fdebe3;
+      --glow: rgb(255 122 69 / 22%);
+      --code-bg: #f0f2f6;
+      --nav-bg: rgb(255 255 255 / 75%);
+      --ring: rgb(0 0 0 / 3%);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+      --wrap: 1080px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1b1d23;
+        --sidebar: #22252d;
+        --border: #333743;
+        --text: #e8ecf4;
+        --muted: #a1a9bb;
+        --accent: #e0552b;
+        --accent-text: #f59069;
+        --accent-soft: #3b241b;
+        --glow: rgb(224 85 43 / 22%);
+        --code-bg: #262a33;
+        --nav-bg: rgb(27 29 35 / 75%);
+        --ring: rgb(255 255 255 / 4%);
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: var(--accent-text); }
+    .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+    code, kbd { font-family: var(--mono); font-size: .86em; background: var(--code-bg); border: 1px solid var(--border); border-radius: 5px; padding: .08em .4em; }
+    svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; border-radius: 12px; transition: transform 150ms ease-out, filter 150ms ease-out, background 150ms ease-out; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    /* Gradients that carry white text stay ≥4.5:1 (#c74419 is 4.9:1). */
+    .btn-primary { background: linear-gradient(180deg, var(--accent-strong), #b13a14); color: #fff; font-size: 17px; padding: 15px 28px; box-shadow: 0 8px 24px rgb(199 68 25 / 35%), inset 0 1px 0 rgb(255 255 255 / 25%); }
+    .btn-primary:hover { filter: brightness(1.07); }
+    .btn-ghost { color: var(--text); border: 1px solid var(--border); font-size: 17px; padding: 14px 24px; background: var(--bg); }
+    .btn-ghost:hover { background: var(--sidebar); }
+    .btn-sm { font-size: 14px; padding: 7px 14px; border-radius: 9px; }
+
+    /* Nav */
+    nav { position: sticky; top: 0; z-index: 10; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid transparent; transition: border-color 200ms; }
+    nav.scrolled { border-bottom-color: var(--border); }
+    nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--text); text-decoration: none; margin-right: auto; }
+    .brand img { width: 30px; height: 30px; }
+    nav .links a:not(.btn) { color: var(--muted); text-decoration: none; font-size: 15px; margin-left: 24px; }
+    nav .links a:not(.btn):hover { color: var(--text); }
+    nav .links { display: flex; align-items: center; }
+    nav .links .btn { margin-left: 24px; }
+
+    /* Hero */
+    .hero { position: relative; text-align: center; padding: 72px 0 56px; }
+    .hero::before { content: ""; position: absolute; inset: -120px 0 auto; height: 620px; background: radial-gradient(ellipse 50% 60% at 50% 30%, var(--glow), transparent 70%); z-index: -1; pointer-events: none; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--muted); border: 1px solid var(--border); background: var(--bg); border-radius: 999px; padding: 5px 14px; margin-bottom: 28px; }
+    .pill span { width: 7px; height: 7px; border-radius: 50%; background: #32b14f; box-shadow: 0 0 0 3px rgb(50 177 79 / 20%); }
+    .hero .logo { width: 120px; height: 120px; display: block; margin: 0 auto 12px; filter: drop-shadow(0 18px 30px rgb(224 58 30 / 30%)); }
+    h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.04; margin: 0 0 20px; letter-spacing: -.035em; font-weight: 800; }
+    /* ≥3:1 (large text) on both page colors. */
+    h1 em { font-style: normal; background: linear-gradient(120deg, #e0552b, #c74419); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 auto 36px; }
+    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .meta { color: var(--muted); font-size: 14px; margin-top: 16px; }
+
+    /* Screenshot */
+    .shot-wrap { position: relative; margin: 0 auto; max-width: 1000px; }
+    .shot-wrap::before { content: ""; position: absolute; inset: 8% 6% -4%; background: var(--glow); filter: blur(60px); border-radius: 50%; z-index: -1; }
+    .shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--border); box-shadow: 0 30px 80px rgb(0 0 0 / 22%), 0 0 0 6px var(--ring); }
+
+    /* Sections */
+    section { padding: 112px 0 0; }
+    .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 8px; }
+    h2 { font-size: clamp(30px, 4vw, 40px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -.025em; font-weight: 750; }
+    .section-lede { color: var(--muted); font-size: 18px; margin: 0 0 40px; max-width: 620px; }
+    .center { text-align: center; }
+    .center .section-lede { margin-left: auto; margin-right: auto; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card { background: var(--sidebar); border: 1px solid var(--border); border-radius: 16px; padding: 22px; transition: border-color 150ms, transform 150ms; }
+    .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-2px); }
+    .ico { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 16px; }
+    .card h3 { font-size: 17px; margin: 0 0 6px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+    .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .bento .notes { background: linear-gradient(180deg, var(--accent-soft), var(--sidebar) 70%); }
+    .notes .ico { background: var(--bg); }
+    .bento h3 { font-size: 22px; }
+    .bento .card > p { font-size: 16px; }
+    .bento ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .bento li { display: flex; gap: 10px; font-size: 15px; }
+    .bento li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: .6em; }
+    .more { display: inline-block; margin-top: 18px; font-weight: 600; font-size: 15px; text-decoration: none; }
+    .more:hover { text-decoration: underline; }
+    @media (max-width: 720px) { .bento { grid-template-columns: 1fr; } }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; counter-reset: step; }
+    .step { counter-increment: step; }
+    .step::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-strong); color: #fff; font-weight: 700; font-size: 15px; margin-bottom: 14px; }
+    .cmd { display: flex; align-items: center; gap: 8px; margin-top: 12px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 8px 12px; }
+    .cmd code { flex: 1; background: none; border: 0; padding: 0; font-size: 12.5px; overflow-x: auto; white-space: nowrap; }
+    .copy { flex: none; font: 600 12px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+    .copy:hover { background: var(--sidebar); }
+
+    .final { margin-top: 112px; text-align: center; position: relative; overflow: hidden; border-radius: 24px; padding: 64px 24px; background: linear-gradient(160deg, var(--accent-strong), #9e2f0c); color: #fff; }
+    .final::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 10% 0%, rgb(255 255 255 / 12%), transparent 40%); }
+    .final > * { position: relative; }
+    .final h2 { color: #fff; }
+    .final p { margin: 0 0 28px; font-size: 18px; }
+    .final .btn { background: #fff; color: #c74419; font-size: 17px; padding: 15px 28px; box-shadow: 0 10px 30px rgb(0 0 0 / 20%); }
+    .final .btn:focus-visible { outline-color: #fff; }
+
+    footer { margin-top: 64px; border-top: 1px solid var(--border); }
+    footer .wrap { padding-top: 28px; padding-bottom: 40px; display: flex; gap: 24px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 14px; }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+    footer .brand { font-size: 15px; }
+    footer .brand img { width: 22px; height: 22px; }
+
+    @media (max-width: 720px) {
+      nav .links a:not(.btn) { display: none; }
+      .hero { padding-top: 48px; }
+      section { padding-top: 80px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="logo.svg" alt="">Polyshim</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#tools">Tools</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/thaindev/polyshim">GitHub</a>
+      <a class="btn btn-ghost btn-sm js-download" href="https://github.com/thaindev/polyshim/releases/latest">Download</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <div class="pill"><span></span>Free · Open source · Works offline</div>
+    <img class="logo" src="logo.svg" alt="">
+    <h1>A shim for<br><em>every format.</em></h1>
+    <p class="lede">The everyday developer utilities, in one small, fast macOS app. Decode a JWT, beautify JSON, turn a curl into code, hash a file: without pasting secrets into a website.</p>
+    <div class="cta">
+      <!-- Without JavaScript (or if GitHub's API is unreachable) these open the latest release page. -->
+      <a class="btn btn-primary js-download" href="https://github.com/thaindev/polyshim/releases/latest">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+        Download for macOS
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/thaindev/polyshim">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        View source
+      </a>
+    </div>
+    <p class="meta"><span class="js-version"></span>macOS 12 or later · Apple Silicon and Intel</p>
+  </header>
+
+  <div class="shot-wrap">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/screenshot-dark.png">
+      <img class="shot" src="images/screenshot-light.png" width="2200" height="1440" fetchpriority="high" alt="Polyshim on macOS: the JSON formatter beautifying a pasted object">
+    </picture>
+  </div>
+
+  <section id="features" class="center">
+    <p class="eyebrow">Why Polyshim</p>
+    <h2>Private, fast, exact.</h2>
+    <p class="section-lede">Built for the data you paste every day: tokens, keys, payloads. None of it leaves your Mac.</p>
+    <div class="features" style="text-align:left">
+      <div class="card">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></div>
+        <h3>Private</h3><p>Everything runs on your Mac. No account, no analytics, no network calls.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></div>
+        <h3>Fast</h3><p>A native Tauri app, not a bundled browser. Heavy work runs in Rust.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>
+        <h3>Exact</h3><p>JSON keeps every digit and key order. Hashes stream files of any size.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <p class="eyebrow">What's inside</p>
+    <h2>Notes and developer tools, in one app.</h2>
+    <p class="section-lede">Press <kbd>⌘K</kbd> and type a few letters to open any of them.</p>
+    <!-- Kept general on purpose: a new tool needs no change here (the full list is in the README).
+         Tools named below are examples, for search: they only need a change if one is removed. -->
+    <div class="bento">
+      <div class="card notes">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg></div>
+        <h3>Notes</h3>
+        <p>A workspace for everything you paste and want to keep.</p>
+        <ul>
+          <li>Plain text, Markdown or code</li>
+          <li>Saved as you type, searchable</li>
+          <li>Pinned notes on top; the Trash keeps deleted ones 7 days</li>
+          <li>Any tool's result can be kept here</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6M12 19h8"/></svg></div>
+        <h3>Developer tools</h3>
+        <p>The utilities you'd otherwise open a website for, on your Mac instead.</p>
+        <ul>
+          <li>Decode, encode and convert: Base64, URLs, JSON ↔ YAML, cURL to code</li>
+          <li>Format, query and compare: JSON formatter, text diff, regex tester</li>
+          <li>Hash, encrypt and sign: SHA-256, AES, JWT decoder, with keys that never leave your Mac</li>
+          <li>Generate and read identifiers: UUID, ULID, Unix timestamps</li>
+        </ul>
+        <a class="more" href="https://github.com/thaindev/polyshim#tools">See every tool →</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <p class="eyebrow">Install</p>
+    <h2>Up and running in a minute.</h2>
+    <p class="section-lede">macOS 12 (Monterey) or later, Apple Silicon or Intel.</p>
+    <div class="steps">
+      <div class="card step">
+        <h3>Download</h3>
+        <p>Get the latest DMG: <a class="js-download" href="https://github.com/thaindev/polyshim/releases/latest">download Polyshim</a>.</p>
+      </div>
+      <div class="card step">
+        <h3>Drag to Applications</h3>
+        <p>Open the DMG and drag <b>Polyshim</b> into <b>Applications</b>.</p>
+      </div>
+      <div class="card step">
+        <h3>Allow the first launch</h3>
+        <p>It isn't signed with an Apple Developer ID yet, so macOS shows <b>"Polyshim" Not Opened</b>. Click <b>Done</b>, then <b>System Settings → Privacy &amp; Security → Open Anyway</b>, or run:</p>
+        <div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/Polyshim.app</code><button class="copy" id="copy" type="button">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="final">
+    <h2>Stop pasting secrets into websites.</h2>
+    <p>Free, open source, and it never leaves your Mac.</p>
+    <a class="btn js-download" href="https://github.com/thaindev/polyshim/releases/latest">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+      Download for macOS
+    </a>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="logo.svg" alt="">Polyshim</a>
+    <a href="https://github.com/thaindev/polyshim">GitHub</a>
+    <a href="https://github.com/thaindev/polyshim/releases">Releases</a>
+    <a href="https://github.com/thaindev/polyshim/issues">Issues</a>
+    <a href="https://github.com/thaindev/polyshim/blob/main/LICENSE">MIT License</a>
+  </div>
+</footer>
+
+<script>
+  // Point the download links straight at the latest DMG (its name carries the version).
+  fetch("https://api.github.com/repos/thaindev/polyshim/releases/latest")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((release) => {
+      const dmg = release.assets.find((a) => a.name.endsWith(".dmg"));
+      if (!dmg) return;
+      document.querySelectorAll(".js-download").forEach((a) => (a.href = dmg.browser_download_url));
+      const mb = (dmg.size / 1048576).toFixed(1);
+      document.querySelectorAll(".js-version").forEach((s) => (s.textContent = `${release.tag_name} · ${mb} MB · `));
+    })
+    .catch(() => {});
+
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", () => {
+    navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(() => {
+      copy.textContent = "Copied";
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    }, () => {});
+  });
+
+  const nav = document.getElementById("nav");
+  addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+</script>
+</body>
+</html>
